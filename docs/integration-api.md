@@ -1,7 +1,23 @@
-# Integratsiya API (`/api/integration/employees`)
+# Integratsiya API
 
-Boshqa tizimlar shu API orqali o‘z bo‘limi **xodimlari ro‘yxatini** (muddati tugaganlarini alohida ham) va JSHSHIR bo‘yicha **bitta xodim ma’lumotlarini oladi**, Biocontrol’ga **xodim qo‘shadi, tahrirlaydi, muddatini uzaytiradi va o‘chiradi**. Har bir tizim panel
-**foydalanuvchisi** nomidan ishlaydi:
+Boshqa tizimlar shu API orqali Biocontrol’ga **xodim qo‘shadi, tahrirlaydi, muddatini uzaytiradi va o‘chiradi**,
+o‘z bo‘limi **xodimlarini**, tashkilotdagi **bo‘limlar** va **guruhlarni**, o‘ziga biriktirilgan **terminallarni**
+oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
+
+| Amal | Manzil | Kimniki |
+|---|---|---|
+| [Xodim qo‘shish](#post-apiintegrationemployees--qoshish) | `POST /api/integration/employees` | o‘z bo‘limiga |
+| [Xodimlar ro‘yxati](#get-apiintegrationemployees--royxat) (`?status=expired` — muddati tugaganlar) | `GET /api/integration/employees` | o‘z bo‘limi |
+| [Bitta xodim](#get-apiintegrationemployeesjshshir--bitta-xodim) (rasm bilan) | `GET /api/integration/employees/{jshshir}` | o‘z bo‘limi |
+| [Tahrirlash](#put-yoki-patch-apiintegrationemployeesjshshir--tahrirlash) | `PUT`/`PATCH /api/integration/employees/{jshshir}` | o‘z bo‘limi |
+| [Muddatni uzaytirish](#post-apiintegrationemployeesjshshirextend--muddatni-uzaytirish) | `POST /api/integration/employees/{jshshir}/extend` | o‘z bo‘limi |
+| [O‘chirish](#delete-apiintegrationemployeesjshshir--ochirish) | `DELETE /api/integration/employees/{jshshir}` | o‘z bo‘limi |
+| [Bo‘limlar](#get-apidepartments--bolimlar) | `GET /api/departments` | butun tashkilot |
+| [Bo‘lim va uning xodimlari](#get-apidepartmentsid--bolim-va-uning-xodimlari) | `GET /api/departments/{id}` | faqat o‘z bo‘limi (boshqasi 403) |
+| [Guruhlar](#get-apigroups--guruhlar) (`?department_id=` bilan) | `GET /api/groups` | butun tashkilot |
+| [Terminallar](#get-apidevices--foydalanuvchining-terminallari) | `GET /api/devices` | foydalanuvchiga biriktirilganlar |
+
+Har bir tizim panel **foydalanuvchisi** nomidan ishlaydi:
 
 - xodim o‘sha foydalanuvchining **bo‘limiga** tushadi;
 - xodim foydalanuvchiga biriktirilgan **terminallarga darhol yoziladi**.
@@ -14,8 +30,11 @@ biriktiring.
   (`POST /api/auth/token`) yoki HTTP Basic email + parol. Token olish, cheklov va kirish xatolari:
   [api-auth.md](api-auth.md).
 - **Kod:** `App\Http\Controllers\Api\IntegrationEmployeeController` → `App\Services\IntegrationEmployeeService` →
-  `EmployeeService` (baza) va `EmployeeSyncService` (terminal); himoya `api.user:integration`
-  (`App\Http\Middleware\AuthenticateApiUser`) va `EnsureApiUserHasDepartment`.
+  `EmployeeService` (baza) va `EmployeeSyncService` (terminal); bo‘lim, guruh va terminal ro‘yxatlari —
+  `Api\DepartmentController`, `Api\GroupController` (`DirectoryApiService`) va `Api\DeviceController`. Himoya
+  hammasida bir xil: `api.user:integration` (`App\Http\Middleware\AuthenticateApiUser`) va
+  `EnsureApiUserHasDepartment`.
+- **Hujjat brauzerda:** `/docs/api` — har bir yo‘lni token yoki email + parol bilan shu yerdan sinash mumkin.
 
 ## Sozlash
 
@@ -225,16 +244,106 @@ qayta urinib ko‘ring:
 Sabab: o‘chmagan terminal navbatga qo‘yilsa va serverda queue worker ishlamasa, o‘chirilgan xodim terminalda qolib,
 eshikdan o‘taverardi. Terminal butunlay ishdan chiqqan bo‘lsa, xodimni panelda o‘chiring.
 
+## GET /api/departments — bo‘limlar
+
+Tashkilotdagi **hamma** bo‘limlar, nom bo‘yicha: id, nomi, xodimlar va guruhlar soni (butun tashkilot bo‘yicha).
+Kirish shu API dagidek (token yoki email + parol, `Integratsiya API` ruxsati, foydalanuvchida bo‘lim). Javob
+[ma’lumotnoma API](directory-api.md) dagi `/api/v1/departments` bilan bir xil, lekin alohida `DIRECTORY_API_USER`
+kerak emas. Bo‘lim nomlari hamma uchun ko‘rinadi, xodimlar esa baribir faqat o‘z bo‘limida
+(`/api/integration/employees`).
+
+```bash
+curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/departments
+```
+
+```json
+{"ok": true, "count": 2, "departments": [
+  {"id": 13, "name": "Agentlik", "employees_count": 101, "groups_count": 29},
+  {"id": 14, "name": "Fond", "employees_count": 40, "groups_count": 6}
+]}
+```
+
+## GET /api/departments/{id} — bo‘lim va uning xodimlari
+
+Bo‘lim ma’lumoti (ro‘yxatdagi maydonlar) va shu bo‘lim xodimlari — **faqat API foydalanuvchisining o‘z bo‘limi**
+uchun. Xodimlar qismi `GET /api/integration/employees` bilan aynan bir xil: o‘sha maydonlar (rasmsiz), `search`,
+`status`, `limit`, `page` parametrlari va 422 lar.
+
+```bash
+curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/departments/13?status=expired&page=1"
+```
+
+```json
+{"ok": true,
+ "department": {"id": 13, "name": "Agentlik", "employees_count": 101, "groups_count": 29},
+ "count": 1, "total": 1, "page": 1, "limit": 200, "has_more": false,
+ "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+                "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
+                "position": null, "department_id": 13, "group_id": null,
+                "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
+```
+
+- Boshqa bo‘lim id si → **403** `OTHER_DEPARTMENT` (xodimlar berilmaydi). Bo‘limlar ro‘yxatida ko‘rinsa ham, boshqa
+  bo‘lim xodimlari va JSHSHIRlari bu API ga yopiq.
+- Bunday bo‘lim yo‘q → **404** `NOT_FOUND`.
+
+## GET /api/groups — guruhlar
+
+Tashkilotdagi **hamma** guruhlar (tarkibiy bo‘linmalar), bo‘lim va nom bo‘yicha. Daraxt `parent_id` orqali
+(`null` — yuqori daraja). `employees_count` — guruhdagi xodimlar soni (butun tashkilot bo‘yicha). Javob
+[ma’lumotnoma API](directory-api.md) dagi `/api/v1/groups` bilan bir xil. Xodim qo‘shishda (`POST`/`PUT`) `group_id`
+faqat o‘z bo‘limingiz guruhidan bo‘lishi mumkin.
+
+| Parametr | Majburiy | Izoh |
+|---|---|---|
+| `department_id` | yo‘q | Faqat shu bo‘lim guruhlari. Bunday bo‘lim yo‘q — bo‘sh ro‘yxat; son bo‘lmasa — 422 |
+
+```bash
+curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups?department_id=13"
+```
+
+```json
+{"ok": true, "count": 2, "groups": [
+  {"id": 40, "name": "Boshqarma", "department_id": 13, "parent_id": null, "employees_count": 12},
+  {"id": 41, "name": "Buxgalteriya", "department_id": 13, "parent_id": 40, "employees_count": 5}
+]}
+```
+
+## GET /api/devices — foydalanuvchining terminallari
+
+API foydalanuvchisi qo‘shgan yoki unga biriktirilgan terminallar — xodim aynan shularga yoziladi (`POST`, `PUT`,
+`extend` javobidagi `terminals` bilan bir xil to‘plam), `id` bo‘yicha. Kirish shu API dagidek. Boshqa terminallar
+ko‘rinmaydi. IP, port, login va parol **berilmaydi**: terminallar boshqa tizimlar bilan umumiy.
+
+```bash
+curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
+```
+
+```json
+{"ok": true, "count": 2, "devices": [
+  {"id": 3, "name": "Kirish 1", "type": "entry", "type_label": "Kirish",
+   "category": {"id": 1, "name": "Asosiy bino"}, "is_online": true, "last_ping_at": "2026-11-30 09:00:00"},
+  {"id": 4, "name": "Asosiy eshik", "type": "both", "type_label": "Kirish va chiqish",
+   "category": null, "is_online": false, "last_ping_at": null}
+]}
+```
+
+- `type`: `entry` — kirish, `exit` — chiqish, `both` — bitta terminal ikkala yo‘nalish uchun.
+- `is_online` — oxirgi tekshiruvda terminal javob berganmi (`last_ping_at` — qachon). Oflayn terminalga xodim
+  yozilmaydi (`skipped`, “Terminal oflayn”).
+- Foydalanuvchiga terminal biriktirilmagan bo‘lsa `devices: []`.
+
 ## Xatolar
 
 | HTTP | `error.code` | Qachon |
 |---|---|---|
-| 401 | `UNAUTHORIZED` | Basic sarlavha yo‘q yoki email/parol noto‘g‘ri |
+| 401 | `UNAUTHORIZED` | Token yoki email/parol yo‘q yoxud noto‘g‘ri, token muddati tugagan |
 | 403 | `FORBIDDEN` | Rolida `Integratsiya API` ruxsati yo‘q |
 | 403 | `NO_DEPARTMENT` | Foydalanuvchiga bo‘lim biriktirilmagan |
 | 403 | `SUPER_ADMIN` | Super-admin bilan kirilgan — tashqi tizim uchun alohida foydalanuvchi oching |
-| 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki |
-| 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
+| 403 | `OTHER_DEPARTMENT` | `GET /api/departments/{id}` da boshqa bo‘lim id si |
+| 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim yo‘q |
+| 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
 | 429 | `TOO_MANY_ATTEMPTS` | Ko‘p xato parol ([api-auth.md](api-auth.md)) |
 | 502 | `TERMINAL_ERROR` | O‘chirishda terminal xatosi, xodim bazada qoldi |
 | 503 | `NOT_CONFIGURED` | `INTEGRATION_API_SCHEDULE_ID` yo‘q yoki foydalanuvchi bo‘limiga mos emas |
@@ -253,7 +362,24 @@ curl -u "integratsiya@example.uz:<parol>" -H "Content-Type: application/json" \
 
 Diqqat: bu buyruq xodimni **haqiqiy terminallarga yozadi**. Sinash uchun foydalanuvchiga terminal biriktirmang.
 
-Testlar (terminallar soxta): `php artisan test tests/Feature/Api/IntegrationEmployeeApiTest.php`.
+Faqat o‘qiydigan yo‘llar hech narsa yozmaydi — ulardan boshlash xavfsiz:
+
+```bash
+TOKEN=$(curl -s -H "Content-Type: application/json" \
+  -d '{"email":"integratsiya@example.uz","password":"<parol>"}' https://<server>/api/auth/token | jq -r .token)
+
+curl -H "Authorization: Bearer $TOKEN" https://<server>/api/departments
+curl -H "Authorization: Bearer $TOKEN" "https://<server>/api/groups?department_id=13"
+curl -H "Authorization: Bearer $TOKEN" https://<server>/api/devices
+curl -H "Authorization: Bearer $TOKEN" "https://<server>/api/integration/employees?status=expired"
+```
+
+Testlar (terminallar soxta):
+
+```bash
+php artisan test tests/Feature/Api/IntegrationEmployeeApiTest.php tests/Feature/Api/ApiDepartmentsTest.php \
+  tests/Feature/Api/ApiGroupsTest.php tests/Feature/Api/ApiDevicesTest.php
+```
 
 ## Serverga chiqarganda
 

@@ -69,6 +69,22 @@ class IntegrationEmployeeService
     }
 
     /**
+     * `list()` — ListIntegrationEmployeesRequest::validated() dan (sukut qiymatlari bilan).
+     *
+     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null}  $filtr
+     * @return array{total: int, page: int, limit: int, has_more: bool, items: list<array<string, mixed>>}
+     */
+    public function listFiltered(array $filtr): array
+    {
+        return $this->list(
+            $filtr['search'] ?? null,
+            (int) ($filtr['limit'] ?? self::LIMIT_DEFAULT),
+            (int) ($filtr['page'] ?? 1),
+            $filtr['status'] ?? null,
+        );
+    }
+
+    /**
      * Sozlangan jadval — umumiy yoki foydalanuvchi bo'limiga tegishli bo'lsa. Aks holda `null` (API 503).
      */
     public function scheduleId(User $user): ?int
@@ -239,6 +255,36 @@ class IntegrationEmployeeService
                     'message' => $xabar === 'device disconnected' ? 'Terminal oflayn' : $xabar,
                 ];
             })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * API foydalanuvchisining terminallari (GET /api/devices): u qo'shgan yoki unga biriktirilganlar
+     * (AssignedDevicesScope) — xodim aynan shularga yoziladi. IP, port, login va parol berilmaydi: terminallar
+     * boshqa tizimlar bilan umumiy.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function devices(): array
+    {
+        return Device::query()
+            ->with('category:id,name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Device $device): array => [
+                'id' => $device->id,
+                'name' => (string) $device->name,
+                'type' => match ((int) $device->type) {
+                    Device::TYPE_EXIT => 'exit',
+                    Device::TYPE_BOTH => 'both',
+                    default => 'entry',
+                },
+                'type_label' => $device->typeLabel(),
+                'category' => $device->category ? ['id' => $device->category->id, 'name' => $device->category->name] : null,
+                'is_online' => (bool) $device->is_online,
+                'last_ping_at' => $device->last_ping_at?->format('Y-m-d H:i:s'),
+            ])
             ->values()
             ->all();
     }

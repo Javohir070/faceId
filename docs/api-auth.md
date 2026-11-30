@@ -1,6 +1,6 @@
 # Tashqi API ga kirish: token va Basic
 
-[Parking API](parking-api.md) va [Integratsiya API](integration-api.md) ga tashqi tizim **panel foydalanuvchisi**
+[Parking API](parking-api.md) va [Integratsiya API](integration-api.md) (`/api/departments`, `/api/departments/{id}`, `/api/groups` va `/api/devices` ham) ga tashqi tizim **panel foydalanuvchisi**
 sifatida kiradi. Kirishning ikki usuli bor, ikkalasi ham ishlaydi:
 
 1. **Token (tavsiya):** email va parolni bir marta yuborib 24 soatlik token olish, keyin har so‘rovda

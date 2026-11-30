@@ -5,15 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DestroyIntegrationEmployeeRequest;
 use App\Http\Requests\ExtendIntegrationEmployeeRequest;
+use App\Http\Requests\ListIntegrationEmployeesRequest;
 use App\Http\Requests\ShowIntegrationEmployeeRequest;
 use App\Http\Requests\StoreIntegrationEmployeeRequest;
 use App\Http\Requests\UpdateIntegrationEmployeeRequest;
-use App\Models\Employee;
 use App\Services\IntegrationEmployeeService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rule;
 
 /**
  * Tashqi tizimlar uchun xodim qo'shish, tahrirlash, o'chirish. Himoya — `api.user:integration`
@@ -31,21 +29,9 @@ class IntegrationEmployeeController extends Controller
      * Foydalanuvchi bo'limi xodimlari. `search` — FISH yoki JSHSHIR ichida; `status` — amal qilish muddati holati
      * (`expired` — muddati tugaganlar, `expiring` — tugashiga yaqin, `active`, `upcoming`); sahifalanadi.
      */
-    public function index(Request $request): JsonResponse
+    public function index(ListIntegrationEmployeesRequest $request): JsonResponse
     {
-        $filtr = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'string', Rule::in(Employee::VALIDITIES)],
-            'limit' => ['nullable', 'integer', 'min:1', 'max:'.IntegrationEmployeeService::LIMIT_MAX],
-            'page' => ['nullable', 'integer', 'min:1'],
-        ]);
-
-        $natija = $this->integration->list(
-            $filtr['search'] ?? null,
-            (int) ($filtr['limit'] ?? IntegrationEmployeeService::LIMIT_DEFAULT),
-            (int) ($filtr['page'] ?? 1),
-            $filtr['status'] ?? null,
-        );
+        $natija = $this->integration->listFiltered($request->validated());
 
         return response()->json([
             'ok' => true,

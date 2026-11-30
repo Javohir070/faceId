@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\IntegrationEmployeeService;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * Integratsiya API foydalanuvchisining terminallari (`GET /api/devices`, docs/integration-api.md). Himoya
+ * integratsiya API dagidek: `api.user:integration` va bo'limi bo'lishi shart.
+ */
+class DeviceController extends Controller
+{
+    public function __construct(
+        private readonly IntegrationEmployeeService $integration,
+    ) {}
+
+    /** Foydalanuvchi qo'shgan yoki unga biriktirilgan terminallar: id, nomi, turi, toifasi, onlayn holati. */
+    public function index(): JsonResponse
+    {
+        $qurilmalar = $this->integration->devices();
+
+        return response()->json([
+            'ok' => true,
+            'count' => count($qurilmalar),
+            'devices' => $qurilmalar,
+        ]);
+    }
+}

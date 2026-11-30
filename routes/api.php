@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\ApiTokenController;
+use App\Http\Controllers\Api\DepartmentController;
+use App\Http\Controllers\Api\DeviceController;
+use App\Http\Controllers\Api\GroupController;
 use App\Http\Controllers\Api\IntegrationEmployeeController;
 use App\Http\Controllers\Api\ParkingController;
 use App\Http\Controllers\Api\V1\DirectoryController;
@@ -75,6 +78,18 @@ Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class])
             ->where('jshshir', '[0-9]+')
             ->name('employees.destroy');
     });
+
+// Integratsiya foydalanuvchisi tokeni yoki email + paroli bilan: bo‘limlar va guruhlar (butun tashkilot), o‘z
+// bo‘limi xodimlari va o‘z terminallari. Batafsil: docs/integration-api.md.
+Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class])->group(function (): void {
+    Route::get('/departments', [DepartmentController::class, 'index'])->name('api.departments');
+    // Bo‘lim va uning xodimlari — faqat o‘z bo‘limi (boshqasi 403).
+    Route::get('/departments/{id}', [DepartmentController::class, 'show'])
+        ->whereNumber('id')
+        ->name('api.departments.show');
+    Route::get('/groups', [GroupController::class, 'index'])->name('api.groups');
+    Route::get('/devices', [DeviceController::class, 'index'])->name('api.devices');
+});
 
 /*
 |--------------------------------------------------------------------------
