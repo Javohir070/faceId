@@ -314,7 +314,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups?departm
 
 API foydalanuvchisi qo‘shgan yoki unga biriktirilgan terminallar — xodim aynan shularga yoziladi (`POST`, `PUT`,
 `extend` javobidagi `terminals` bilan bir xil to‘plam), `id` bo‘yicha. Kirish shu API dagidek. Boshqa terminallar
-ko‘rinmaydi. IP, port, login va parol **berilmaydi**: terminallar boshqa tizimlar bilan umumiy.
+ko‘rinmaydi. IP manzil **beriladi**; port, login va parol **berilmaydi**: terminallar boshqa tizimlar bilan umumiy.
 
 ```bash
 curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
@@ -323,20 +323,35 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
 ```json
 {"ok": true, "count": 2, "devices": [
   {"id": 3, "name": "Kirish 1", "type": "entry", "type_label": "Kirish",
-   "category": {"id": 1, "name": "Asosiy bino"}, "is_online": true, "last_ping_at": "2026-11-30 09:00:00"},
+   "category": {"id": 1, "name": "Asosiy bino"}, "ip": "192.168.10.21",
+   "is_online": true, "last_ping_at": "2026-11-30 09:00:00"},
   {"id": 4, "name": "Asosiy eshik", "type": "both", "type_label": "Kirish va chiqish",
-   "category": {"id": 2, "name": "Hovli"}, "is_online": false, "last_ping_at": null}
+   "category": {"id": 2, "name": "Hovli"}, "ip": "192.168.10.22",
+   "is_online": false, "last_ping_at": null}
 ]}
 ```
 
-- `type`: `entry` — kirish, `exit` — chiqish, `both` — bitta terminal ikkala yo‘nalish uchun.
+| Maydon | Turi | Ma’nosi |
+|---|---|---|
+| `id` | butun son | terminal id si — `GET /api/devices/{id}` va javoblardagi `terminals` dagi id |
+| `name` | matn | paneldagi nomi |
+| `type` | matn | `entry` — kirish, `exit` — chiqish, `both` — bitta terminal ikkala yo‘nalish uchun |
+| `type_label` | matn | `type` ning paneldagi o‘zbekcha nomi |
+| `category` | obyekt | `{id, name}` — joylashuv (bino, hovli); amalda doim to‘ldirilgan |
+| `ip` | matn yoki `null` | terminalning IP manzili; panelda kiritilmagan bo‘lsa `null` |
+| `is_online` | mantiqiy | oxirgi tekshiruvda terminal javob berganmi |
+| `last_ping_at` | matn yoki `null` | oxirgi tekshiruv vaqti, `Y-m-d H:i:s`; hali tekshirilmagan bo‘lsa `null` |
+
+Port, login (`user`) va parol javobda **yo‘q** — ularni API orqali olib bo‘lmaydi.
+
 - `is_online` — oxirgi tekshiruvda terminal javob berganmi (`last_ping_at` — qachon). Oflayn terminalga xodim
   yozilmaydi (`skipped`, “Terminal oflayn”).
 - Foydalanuvchiga terminal biriktirilmagan bo‘lsa `devices: []`.
 
 ## GET /api/devices/{id} — bitta terminal
 
-Bitta terminal id bo‘yicha — maydonlari ro‘yxatdagi bilan bir xil, faqat foydalanuvchining o‘z terminallari uchun.
+Bitta terminal id bo‘yicha — maydonlari ro‘yxatdagi bilan bir xil (`ip` ham bor; port, login, parol yo‘q), faqat
+foydalanuvchining o‘z terminallari uchun.
 Boshqa foydalanuvchining terminali yoki bunday id yo‘q → **404** `NOT_FOUND` (ro‘yxatda ham ko‘rinmaydi).
 
 ```bash
@@ -346,7 +361,8 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices/3
 ```json
 {"ok": true,
  "device": {"id": 3, "name": "Kirish 1", "type": "entry", "type_label": "Kirish",
-            "category": {"id": 1, "name": "Asosiy bino"}, "is_online": true, "last_ping_at": "2026-11-30 09:00:00"}}
+            "category": {"id": 1, "name": "Asosiy bino"}, "ip": "192.168.10.21",
+            "is_online": true, "last_ping_at": "2026-11-30 09:00:00"}}
 ```
 
 ## Xatolar

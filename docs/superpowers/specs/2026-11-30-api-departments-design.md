@@ -70,10 +70,12 @@ foydalanuvchi qo‘shgan yoki unga biriktirilgan terminallar (`AssignedDevicesSc
 terminallar (`POST`/`PUT`/`extend` javobidagi `terminals` bilan bir xil to‘plam). “Hamma qurilmalar” tanlanmadi.
 
 - `GET /api/devices`, route `api.devices`, kirish `/api/departments` dagidek.
-- Javob: `{"ok": true, "count": N, "devices": [{"id", "name", "type", "type_label", "category", "is_online",
+- Javob: `{"ok": true, "count": N, "devices": [{"id", "name", "type", "type_label", "category", "ip", "is_online",
   "last_ping_at"}]}`, `id` bo‘yicha. `type` — `entry` | `exit` | `both`; `type_label` — paneldagi o‘zbekcha nom;
   `category` — `{id, name}` yoki `null`; `last_ping_at` — `Y-m-d H:i:s` yoki `null`.
-- **IP, port, https, login, parol berilmaydi** — terminallar boshqa tizimlar bilan umumiy.
+- **Port, https, login, parol berilmaydi** — terminallar boshqa tizimlar bilan umumiy. IP dastlab ham berilmagan edi;
+  2026-11-30 da qo‘shildi (foydalanuvchi so‘rovi: Raqamli Idora «Tizimga qo‘shish» formasida IP o‘zi to‘lsin) —
+  `"ip"`: `devices.ip_address`, bo‘sh bo‘lsa `null`.
 - `GET /api/devices/{id}` (foydalanuvchi so‘rovi: “qurilma id ham yuborsa shu qurilma ma’lumotlari chiqish kerak”) —
   `{"ok": true, "device": {...}}`, maydonlar ro‘yxatdagidek. Claude qarori: boshqa foydalanuvchining terminali yoki yo‘q
   id → 404 `NOT_FOUND` (bo‘limlardagi 403 dan farqli: begona terminal ro‘yxatda ham ko‘rinmaydi, borligini aytish

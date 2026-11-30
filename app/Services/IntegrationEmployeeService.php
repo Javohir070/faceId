@@ -261,8 +261,8 @@ class IntegrationEmployeeService
 
     /**
      * API foydalanuvchisining terminallari (GET /api/devices): u qo'shgan yoki unga biriktirilganlar
-     * (AssignedDevicesScope) — xodim aynan shularga yoziladi. IP, port, login va parol berilmaydi: terminallar
-     * boshqa tizimlar bilan umumiy.
+     * (AssignedDevicesScope) — xodim aynan shularga yoziladi. IP manzil beriladi (tashqi tizim terminalni o'zida
+     * ro'yxatga olishi uchun); port, login va parol berilmaydi: terminallar boshqa tizimlar bilan umumiy.
      *
      * @return list<array<string, mixed>>
      */
@@ -305,6 +305,7 @@ class IntegrationEmployeeService
             },
             'type_label' => $device->typeLabel(),
             'category' => $device->category ? ['id' => $device->category->id, 'name' => $device->category->name] : null,
+            'ip' => filled($device->ip_address) ? (string) $device->ip_address : null,
             'is_online' => (bool) $device->is_online,
             'last_ping_at' => $device->last_ping_at?->format('Y-m-d H:i:s'),
         ];

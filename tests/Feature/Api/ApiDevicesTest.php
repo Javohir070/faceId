@@ -13,7 +13,8 @@ use Tests\TestCase;
 
 /**
  * GET /api/devices (docs/integration-api.md): integratsiya foydalanuvchisining o'z terminallari — u qo'shgan yoki
- * unga biriktirilganlar, ya'ni API xodimni yozadigan terminallar. IP, port, login va parol berilmaydi.
+ * unga biriktirilganlar, ya'ni API xodimni yozadigan terminallar. IP manzil beriladi (bo'sh bo'lsa `null`); port, login
+ * va parol berilmaydi — javob maydonlari to'liq solishtiriladi, ortiqcha kalit bo'lsa test yiqiladi.
  */
 class ApiDevicesTest extends TestCase
 {
@@ -31,6 +32,7 @@ class ApiDevicesTest extends TestCase
             'user_id' => $user->id,
             'category_id' => $bino->id,
             'name' => 'Kirish 1',
+            'ip_address' => '192.168.10.21',
             'type' => Device::TYPE_ENTRY,
             'is_online' => true,
             'last_ping_at' => '2026-11-30 09:00:00',
@@ -38,6 +40,7 @@ class ApiDevicesTest extends TestCase
         $biriktirilgan = Device::factory()->create([
             'category_id' => $bino->id,
             'name' => 'Asosiy eshik',
+            'ip_address' => '',
             'type' => Device::TYPE_BOTH,
             'is_online' => false,
             'last_ping_at' => null,
@@ -57,6 +60,7 @@ class ApiDevicesTest extends TestCase
                 'type' => 'entry',
                 'type_label' => 'Kirish',
                 'category' => ['id' => $bino->id, 'name' => 'Asosiy bino'],
+                'ip' => '192.168.10.21',
                 'is_online' => true,
                 'last_ping_at' => '2026-11-30 09:00:00',
             ],
@@ -66,12 +70,11 @@ class ApiDevicesTest extends TestCase
                 'type' => 'both',
                 'type_label' => 'Kirish va chiqish',
                 'category' => ['id' => $bino->id, 'name' => 'Asosiy bino'],
+                'ip' => null,
                 'is_online' => false,
                 'last_ping_at' => null,
             ],
         ], $javob->json('devices'));
-
-        $this->assertStringNotContainsString((string) $oziniki->ip_address, $javob->getContent());
     }
 
     /** Id bo'yicha — ro'yxatdagi maydonlar; o'zi qo'shgan ham, unga biriktirilgan ham. */
@@ -83,6 +86,7 @@ class ApiDevicesTest extends TestCase
             'user_id' => $user->id,
             'category_id' => $hovli->id,
             'name' => 'Chiqish 2',
+            'ip_address' => '10.0.0.15',
             'type' => Device::TYPE_EXIT,
             'is_online' => true,
             'last_ping_at' => '2026-11-30 10:15:00',
@@ -100,10 +104,10 @@ class ApiDevicesTest extends TestCase
             'type' => 'exit',
             'type_label' => 'Chiqish',
             'category' => ['id' => $hovli->id, 'name' => 'Hovli'],
+            'ip' => '10.0.0.15',
             'is_online' => true,
             'last_ping_at' => '2026-11-30 10:15:00',
         ], $javob->json('device'));
-        $this->assertStringNotContainsString((string) $oziniki->ip_address, $javob->getContent());
 
         $this->getJson(self::URL.'/'.$biriktirilgan->id, $this->basic($user))
             ->assertOk()

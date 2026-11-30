@@ -16,7 +16,10 @@ class DeviceController extends Controller
         private readonly IntegrationEmployeeService $integration,
     ) {}
 
-    /** Foydalanuvchi qo'shgan yoki unga biriktirilgan terminallar: id, nomi, turi, toifasi, onlayn holati. */
+    /**
+     * Foydalanuvchi qo'shgan yoki unga biriktirilgan terminallar: id, nomi, turi, toifasi, IP manzili (bo'sh bo'lsa
+     * `null`), onlayn holati. Port, login va parol berilmaydi.
+     */
     public function index(): JsonResponse
     {
         $qurilmalar = $this->integration->devices();
