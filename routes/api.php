@@ -89,6 +89,9 @@ Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class])->
         ->name('api.departments.show');
     Route::get('/groups', [GroupController::class, 'index'])->name('api.groups');
     Route::get('/devices', [DeviceController::class, 'index'])->name('api.devices');
+    Route::get('/devices/{id}', [DeviceController::class, 'show'])
+        ->whereNumber('id')
+        ->name('api.devices.show');
 });
 
 /*

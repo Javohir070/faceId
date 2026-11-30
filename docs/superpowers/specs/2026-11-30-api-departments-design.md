@@ -74,5 +74,10 @@ terminallar (`POST`/`PUT`/`extend` javobidagi `terminals` bilan bir xil to‘pla
   "last_ping_at"}]}`, `id` bo‘yicha. `type` — `entry` | `exit` | `both`; `type_label` — paneldagi o‘zbekcha nom;
   `category` — `{id, name}` yoki `null`; `last_ping_at` — `Y-m-d H:i:s` yoki `null`.
 - **IP, port, https, login, parol berilmaydi** — terminallar boshqa tizimlar bilan umumiy.
+- `GET /api/devices/{id}` (foydalanuvchi so‘rovi: “qurilma id ham yuborsa shu qurilma ma’lumotlari chiqish kerak”) —
+  `{"ok": true, "device": {...}}`, maydonlar ro‘yxatdagidek. Claude qarori: boshqa foydalanuvchining terminali yoki yo‘q
+  id → 404 `NOT_FOUND` (bo‘limlardagi 403 dan farqli: begona terminal ro‘yxatda ham ko‘rinmaydi, borligini aytish
+  kerak emas); yangi maydon qo‘shilmadi.
+- `devices.category_id` NULL bo‘lmaydi — `category` amalda doim obyekt; `null` holati faqat himoya uchun.
 - Sahifalash yo‘q (terminallar soni kichik). Claude qarori: tartib `id` bo‘yicha — javoblardagi `terminals` bilan bir xil;
   kod `IntegrationEmployeeService::devices()` da (terminallar bilan ishlash shu yerda).

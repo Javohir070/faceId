@@ -27,4 +27,22 @@ class DeviceController extends Controller
             'devices' => $qurilmalar,
         ]);
     }
+
+    /** Bitta terminal id bo'yicha — faqat foydalanuvchiniki; boshqasi yoki yo'q bo'lsa 404. */
+    public function show(int $id): JsonResponse
+    {
+        $qurilma = $this->integration->device($id);
+
+        if ($qurilma === null) {
+            return response()->json(
+                ['ok' => false, 'error' => ['code' => 'NOT_FOUND', 'message' => 'Qurilma topilmadi.']],
+                404,
+            );
+        }
+
+        return response()->json([
+            'ok' => true,
+            'device' => $qurilma,
+        ]);
+    }
 }

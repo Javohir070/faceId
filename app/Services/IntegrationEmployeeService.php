@@ -272,21 +272,42 @@ class IntegrationEmployeeService
             ->with('category:id,name')
             ->orderBy('id')
             ->get()
-            ->map(fn (Device $device): array => [
-                'id' => $device->id,
-                'name' => (string) $device->name,
-                'type' => match ((int) $device->type) {
-                    Device::TYPE_EXIT => 'exit',
-                    Device::TYPE_BOTH => 'both',
-                    default => 'entry',
-                },
-                'type_label' => $device->typeLabel(),
-                'category' => $device->category ? ['id' => $device->category->id, 'name' => $device->category->name] : null,
-                'is_online' => (bool) $device->is_online,
-                'last_ping_at' => $device->last_ping_at?->format('Y-m-d H:i:s'),
-            ])
+            ->map(fn (Device $device): array => $this->devicePayload($device))
             ->values()
             ->all();
+    }
+
+    /**
+     * Bitta terminal (GET /api/devices/{id}) — ro'yxatdagi maydonlar. Foydalanuvchiniki bo'lmasa (AssignedDevicesScope)
+     * yoki yo'q bo'lsa `null` — API 404.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function device(int $id): ?array
+    {
+        $device = Device::query()->with('category:id,name')->find($id);
+
+        return $device ? $this->devicePayload($device) : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function devicePayload(Device $device): array
+    {
+        return [
+            'id' => $device->id,
+            'name' => (string) $device->name,
+            'type' => match ((int) $device->type) {
+                Device::TYPE_EXIT => 'exit',
+                Device::TYPE_BOTH => 'both',
+                default => 'entry',
+            },
+            'type_label' => $device->typeLabel(),
+            'category' => $device->category ? ['id' => $device->category->id, 'name' => $device->category->name] : null,
+            'is_online' => (bool) $device->is_online,
+            'last_ping_at' => $device->last_ping_at?->format('Y-m-d H:i:s'),
+        ];
     }
 
     /**

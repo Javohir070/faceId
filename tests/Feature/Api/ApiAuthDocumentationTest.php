@@ -49,6 +49,7 @@ class ApiAuthDocumentationTest extends TestCase
         $this->assertSame($kutilgan, $yollar['/integration/employees/{jshshir}/extend']['post']['security'] ?? null, 'extend');
         $this->assertSame($kutilgan, $yollar['/departments']['get']['security'] ?? null, 'departments');
         $this->assertSame($kutilgan, $yollar['/devices']['get']['security'] ?? null, 'devices');
+        $this->assertSame($kutilgan, $yollar['/devices/{id}']['get']['security'] ?? null, 'devices/{id}');
         $this->assertSame($kutilgan, $yollar['/departments/{id}']['get']['security'] ?? null, 'departments/{id}');
         $this->assertSame($kutilgan, $yollar['/groups']['get']['security'] ?? null, 'groups');
     }

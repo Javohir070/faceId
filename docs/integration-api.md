@@ -16,6 +16,7 @@ oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 | [Bo‘lim va uning xodimlari](#get-apidepartmentsid--bolim-va-uning-xodimlari) | `GET /api/departments/{id}` | faqat o‘z bo‘limi (boshqasi 403) |
 | [Guruhlar](#get-apigroups--guruhlar) (`?department_id=` bilan) | `GET /api/groups` | butun tashkilot |
 | [Terminallar](#get-apidevices--foydalanuvchining-terminallari) | `GET /api/devices` | foydalanuvchiga biriktirilganlar |
+| [Bitta terminal](#get-apidevicesid--bitta-terminal) | `GET /api/devices/{id}` | faqat o‘ziniki (boshqasi 404) |
 
 Har bir tizim panel **foydalanuvchisi** nomidan ishlaydi:
 
@@ -324,7 +325,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
   {"id": 3, "name": "Kirish 1", "type": "entry", "type_label": "Kirish",
    "category": {"id": 1, "name": "Asosiy bino"}, "is_online": true, "last_ping_at": "2026-11-30 09:00:00"},
   {"id": 4, "name": "Asosiy eshik", "type": "both", "type_label": "Kirish va chiqish",
-   "category": null, "is_online": false, "last_ping_at": null}
+   "category": {"id": 2, "name": "Hovli"}, "is_online": false, "last_ping_at": null}
 ]}
 ```
 
@@ -332,6 +333,21 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
 - `is_online` — oxirgi tekshiruvda terminal javob berganmi (`last_ping_at` — qachon). Oflayn terminalga xodim
   yozilmaydi (`skipped`, “Terminal oflayn”).
 - Foydalanuvchiga terminal biriktirilmagan bo‘lsa `devices: []`.
+
+## GET /api/devices/{id} — bitta terminal
+
+Bitta terminal id bo‘yicha — maydonlari ro‘yxatdagi bilan bir xil, faqat foydalanuvchining o‘z terminallari uchun.
+Boshqa foydalanuvchining terminali yoki bunday id yo‘q → **404** `NOT_FOUND` (ro‘yxatda ham ko‘rinmaydi).
+
+```bash
+curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices/3
+```
+
+```json
+{"ok": true,
+ "device": {"id": 3, "name": "Kirish 1", "type": "entry", "type_label": "Kirish",
+            "category": {"id": 1, "name": "Asosiy bino"}, "is_online": true, "last_ping_at": "2026-11-30 09:00:00"}}
+```
 
 ## Xatolar
 
@@ -342,7 +358,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
 | 403 | `NO_DEPARTMENT` | Foydalanuvchiga bo‘lim biriktirilmagan |
 | 403 | `SUPER_ADMIN` | Super-admin bilan kirilgan — tashqi tizim uchun alohida foydalanuvchi oching |
 | 403 | `OTHER_DEPARTMENT` | `GET /api/departments/{id}` da boshqa bo‘lim id si |
-| 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim yo‘q |
+| 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim yo‘q; `GET /api/devices/{id}` da terminal yo‘q yoki foydalanuvchiniki emas |
 | 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
 | 429 | `TOO_MANY_ATTEMPTS` | Ko‘p xato parol ([api-auth.md](api-auth.md)) |
 | 502 | `TERMINAL_ERROR` | O‘chirishda terminal xatosi, xodim bazada qoldi |

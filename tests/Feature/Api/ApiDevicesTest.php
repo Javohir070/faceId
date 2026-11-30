@@ -74,6 +74,59 @@ class ApiDevicesTest extends TestCase
         $this->assertStringNotContainsString((string) $oziniki->ip_address, $javob->getContent());
     }
 
+    /** Id bo'yicha — ro'yxatdagi maydonlar; o'zi qo'shgan ham, unga biriktirilgan ham. */
+    public function test_oz_qurilmasi_id_boyicha_qaytadi(): void
+    {
+        $user = $this->apiUser(Department::factory()->create()->id);
+        $hovli = Category::factory()->create(['name' => 'Hovli']);
+        $oziniki = Device::factory()->create([
+            'user_id' => $user->id,
+            'category_id' => $hovli->id,
+            'name' => 'Chiqish 2',
+            'type' => Device::TYPE_EXIT,
+            'is_online' => true,
+            'last_ping_at' => '2026-11-30 10:15:00',
+        ]);
+        $biriktirilgan = Device::factory()->create(['name' => 'Asosiy eshik']);
+        $user->assignedDevices()->attach($biriktirilgan->id);
+
+        $javob = $this->getJson(self::URL.'/'.$oziniki->id, $this->basic($user))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertSame([
+            'id' => $oziniki->id,
+            'name' => 'Chiqish 2',
+            'type' => 'exit',
+            'type_label' => 'Chiqish',
+            'category' => ['id' => $hovli->id, 'name' => 'Hovli'],
+            'is_online' => true,
+            'last_ping_at' => '2026-11-30 10:15:00',
+        ], $javob->json('device'));
+        $this->assertStringNotContainsString((string) $oziniki->ip_address, $javob->getContent());
+
+        $this->getJson(self::URL.'/'.$biriktirilgan->id, $this->basic($user))
+            ->assertOk()
+            ->assertJsonPath('device.name', 'Asosiy eshik');
+    }
+
+    /** Boshqa foydalanuvchining terminali ro'yxatda yo'q — id bilan ham “topilmadi”. */
+    public function test_begona_va_yoq_qurilma_404(): void
+    {
+        $user = $this->apiUser(Department::factory()->create()->id);
+        $begona = Device::factory()->create(['name' => 'Boshqa tizim terminali']);
+
+        $javob = $this->getJson(self::URL.'/'.$begona->id, $this->basic($user))
+            ->assertNotFound()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+        $this->assertStringNotContainsString('Boshqa tizim terminali', $javob->getContent());
+
+        $this->getJson(self::URL.'/999999', $this->basic($user))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+    }
+
     public function test_qurilmasi_yoq_foydalanuvchi_bosh_royxat_oladi(): void
     {
         Device::factory()->create();
