@@ -31,7 +31,13 @@ class IntegrationEmployeeController extends Controller
      */
     public function index(ListIntegrationEmployeesRequest $request): JsonResponse
     {
-        $natija = $this->integration->listFiltered($request->validated());
+        $filtr = $request->validated();
+
+        if (isset($filtr['department_id']) && $request->isOtherDepartment((int) $filtr['department_id'])) {
+            return $this->xato('OTHER_DEPARTMENT', 'Bu bo‘lim xodimlari sizga ko‘rinmaydi: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
+        }
+
+        $natija = $this->integration->listFiltered($filtr);
 
         return response()->json([
             'ok' => true,

@@ -150,13 +150,17 @@ class ApiTokenTest extends TestCase
             ->assertJsonPath('employees.0.id', $ozimniki->id);
     }
 
-    public function test_super_admin_tokeni_integratsiyada_403(): void
+    /** Super-admin tokeni integratsiyada faqat o'qiydi: ro'yxat 200, yozish 403 `SUPER_ADMIN`. */
+    public function test_super_admin_tokeni_integratsiyada_faqat_oqiydi(): void
     {
         $admin = $this->apiUser(['Integratsiya API']);
         $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $token = $this->tokenFor($admin);
 
-        $this->getJson('/api/integration/employees', $this->bearer($this->tokenFor($admin)))
+        $this->getJson('/api/integration/employees', $this->bearer($token))->assertOk();
+
+        $this->postJson('/api/integration/employees', [], $this->bearer($token))
             ->assertForbidden()
             ->assertJsonPath('error.code', 'SUPER_ADMIN');
     }

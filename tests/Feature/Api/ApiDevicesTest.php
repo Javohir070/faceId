@@ -141,7 +141,7 @@ class ApiDevicesTest extends TestCase
             ->assertJsonPath('devices', []);
     }
 
-    public function test_loginsiz_401_ruxsatsiz_va_super_admin_403(): void
+    public function test_loginsiz_401_ruxsatsiz_403(): void
     {
         $bolimId = Department::factory()->create()->id;
 
@@ -150,15 +150,23 @@ class ApiDevicesTest extends TestCase
         $this->getJson(self::URL, $this->basic($this->apiUser($bolimId, ['Parking API'])))
             ->assertForbidden()
             ->assertJsonPath('error.code', 'FORBIDDEN');
+    }
 
-        $this->app['auth']->forgetGuards();
-        $admin = $this->apiUser($bolimId);
+    /** Super-admin (bo'limsiz) hamma terminallarni ko'radi — panel’dagidek. */
+    public function test_super_admin_hamma_terminallarni_koradi(): void
+    {
+        $birinchi = Device::factory()->create();
+        $ikkinchi = Device::factory()->create();
+        $admin = $this->apiUser(null);
         $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->getJson(self::URL, $this->basic($admin))
-            ->assertForbidden()
-            ->assertJsonPath('error.code', 'SUPER_ADMIN');
+        $javob = $this->getJson(self::URL, $this->basic($admin))->assertOk()->assertJsonPath('count', 2);
+        $this->assertSame([$birinchi->id, $ikkinchi->id], array_column($javob->json('devices'), 'id'));
+
+        $this->getJson(self::URL.'/'.$ikkinchi->id, $this->basic($admin))
+            ->assertOk()
+            ->assertJsonPath('device.id', $ikkinchi->id);
     }
 
     /**

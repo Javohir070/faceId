@@ -7,19 +7,28 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Integratsiya API: xodim foydalanuvchining bo'limiga yoziladi, shuning uchun bo'limsiz foydalanuvchi
- * (masalan super-admin) ishlata olmaydi. `api.user` dan keyin turadi va FormRequest tekshiruvidan oldin ishlaydi.
+ * Integratsiya API: xodim foydalanuvchining bo'limiga yoziladi, shuning uchun bo'limsiz foydalanuvchi ishlata olmaydi.
+ * `api.user` dan keyin turadi va FormRequest tekshiruvidan oldin ishlaydi.
+ *
+ * Rejim:
+ * - sukut (yozish yo'llari) — super-admin 403 `SUPER_ADMIN`: uning uchun bo'lim va terminal cheklovlari (global
+ *   scope’lar) o'chadi, xodim hamma terminallarga (boshqa tizimlarnikiga ham) yozilib, boshqa bo'limlar o'zgarardi;
+ * - `:read` (faqat o'qish yo'llari) — super-admin bo'limi bo'lmasa ham o'tadi va butun tashkilotni ko'radi.
+ *
+ * Bo'limli (scope’li) foydalanuvchining bo'limi bo'lmasa ikkala rejimda ham 403 `NO_DEPARTMENT`.
  */
 class EnsureApiUserHasDepartment
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $rejim = 'write'): Response
     {
         $user = $request->user();
 
-        // Super-admin uchun bo'lim va terminal cheklovlari (global scope’lar) o'chadi: bo'limi bo'lsa ham xodim
-        // hamma terminallarga yozilib, boshqa bo'lim xodimlari o'zgarardi.
         if ($user !== null && ! $user->isDepartmentScoped()) {
-            return $this->rad('SUPER_ADMIN', 'Integratsiya API super-admin bilan ishlamaydi. Tashqi tizim uchun alohida foydalanuvchi oching.');
+            if ($rejim === 'read') {
+                return $next($request);
+            }
+
+            return $this->rad('SUPER_ADMIN', 'Super-admin integratsiya API da faqat o‘qiy oladi. Xodim qo‘shish va o‘zgartirish uchun tashqi tizimga alohida, bo‘limli foydalanuvchi oching.');
         }
 
         if ($user?->department_id === null) {

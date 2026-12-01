@@ -59,29 +59,36 @@ Route::middleware('api.user:parking')->prefix('parking')->name('api.parking.')->
 | Panel foydalanuvchisi (HTTP Basic) va `Integratsiya API` ruxsati; xodim foydalanuvchining bo‘limiga
 | tushadi va uning terminallariga darhol yoziladi. Batafsil: docs/integration-api.md.
 */
-Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class])
+Route::middleware('api.user:integration')
     ->prefix('integration')
     ->name('api.integration.')
     ->group(function (): void {
-        Route::get('/employees', [IntegrationEmployeeController::class, 'index'])->name('employees.index');
-        Route::post('/employees', [IntegrationEmployeeController::class, 'store'])->name('employees.store');
-        Route::get('/employees/{jshshir}', [IntegrationEmployeeController::class, 'show'])
-            ->where('jshshir', '[0-9]+')
-            ->name('employees.show');
-        Route::match(['put', 'patch'], '/employees/{jshshir}', [IntegrationEmployeeController::class, 'update'])
-            ->where('jshshir', '[0-9]+')
-            ->name('employees.update');
-        Route::post('/employees/{jshshir}/extend', [IntegrationEmployeeController::class, 'extend'])
-            ->where('jshshir', '[0-9]+')
-            ->name('employees.extend');
-        Route::delete('/employees/{jshshir}', [IntegrationEmployeeController::class, 'destroy'])
-            ->where('jshshir', '[0-9]+')
-            ->name('employees.destroy');
+        // O‘qish — super-admin ham (butun tashkilot).
+        Route::middleware(EnsureApiUserHasDepartment::class.':read')->group(function (): void {
+            Route::get('/employees', [IntegrationEmployeeController::class, 'index'])->name('employees.index');
+            Route::get('/employees/{jshshir}', [IntegrationEmployeeController::class, 'show'])
+                ->where('jshshir', '[0-9]+')
+                ->name('employees.show');
+        });
+
+        // Yozish — faqat bo‘limli foydalanuvchi: super-admin 403 (hamma terminallarga yozilib ketardi).
+        Route::middleware(EnsureApiUserHasDepartment::class)->group(function (): void {
+            Route::post('/employees', [IntegrationEmployeeController::class, 'store'])->name('employees.store');
+            Route::match(['put', 'patch'], '/employees/{jshshir}', [IntegrationEmployeeController::class, 'update'])
+                ->where('jshshir', '[0-9]+')
+                ->name('employees.update');
+            Route::post('/employees/{jshshir}/extend', [IntegrationEmployeeController::class, 'extend'])
+                ->where('jshshir', '[0-9]+')
+                ->name('employees.extend');
+            Route::delete('/employees/{jshshir}', [IntegrationEmployeeController::class, 'destroy'])
+                ->where('jshshir', '[0-9]+')
+                ->name('employees.destroy');
+        });
     });
 
-// Integratsiya foydalanuvchisi tokeni yoki email + paroli bilan: bo‘limlar va guruhlar (butun tashkilot), o‘z
-// bo‘limi xodimlari va o‘z terminallari. Batafsil: docs/integration-api.md.
-Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class])->group(function (): void {
+// Integratsiya foydalanuvchisi tokeni yoki email + paroli bilan, faqat o‘qish: bo‘limlar va guruhlar (butun
+// tashkilot), o‘z bo‘limi xodimlari va o‘z terminallari; super-admin — hammasi. Batafsil: docs/integration-api.md.
+Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class.':read'])->group(function (): void {
     Route::get('/departments', [DepartmentController::class, 'index'])->name('api.departments');
     // Bo‘lim va uning xodimlari — faqat o‘z bo‘limi (boshqasi 403).
     Route::get('/departments/{id}', [DepartmentController::class, 'show'])

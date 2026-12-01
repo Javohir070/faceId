@@ -150,18 +150,34 @@ class ApiDepartmentsTest extends TestCase
             ->assertJsonPath('error.code', 'NOT_FOUND');
     }
 
-    public function test_loginsiz_401_ruxsatsiz_bolimsiz_va_super_admin_403(): void
+    public function test_loginsiz_401_ruxsatsiz_va_bolimsiz_403(): void
     {
         $bolim = Department::factory()->create();
 
         $this->getJson(self::URL)->assertUnauthorized();
         $this->kodBilan($this->apiUser($bolim->id, ['Parking API']), 'FORBIDDEN');
         $this->kodBilan($this->apiUser(null), 'NO_DEPARTMENT');
+    }
 
-        $admin = $this->apiUser($bolim->id);
+    /** Super-admin (bo'limsiz): hamma bo'limlar va istalgan bo'lim xodimlari — faqat o'sha bo'limniki. */
+    public function test_super_admin_istalgan_bolim_xodimlarini_oladi(): void
+    {
+        $agentlik = Department::factory()->create(['name' => 'Agentlik']);
+        $fond = Department::factory()->create(['name' => 'Fond']);
+        Employee::factory()->create(['department_id' => $agentlik->id]);
+        $fondXodimlari = Employee::factory()->count(2)->create(['department_id' => $fond->id]);
+        $admin = $this->apiUser(null);
         $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->kodBilan($admin, 'SUPER_ADMIN');
+
+        $this->getJson(self::URL, $this->basic($admin))->assertOk()->assertJsonPath('count', 2);
+
+        $javob = $this->getJson(self::URL.'/'.$fond->id.'?department_id='.$agentlik->id, $this->basic($admin))
+            ->assertOk()
+            ->assertJsonPath('department.id', $fond->id)
+            ->assertJsonPath('total', 2);
+
+        $this->assertSame($fondXodimlari->pluck('id')->all(), array_column($javob->json('employees'), 'id'));
     }
 
     private function kodBilan(User $user, string $kod): TestResponse

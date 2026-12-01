@@ -30,6 +30,18 @@ class ListIntegrationEmployeesRequest extends FormRequest
             'status' => ['nullable', 'string', Rule::in(Employee::VALIDITIES)],
             'limit' => ['nullable', 'integer', 'min:1', 'max:'.IntegrationEmployeeService::LIMIT_MAX],
             'page' => ['nullable', 'integer', 'min:1'],
+            // Faqat shu bo'lim xodimlari. Bo'limli foydalanuvchi uchun boshqa bo'lim — 403 (isOtherDepartment).
+            'department_id' => ['nullable', 'integer'],
         ];
+    }
+
+    /**
+     * Bo'limli foydalanuvchi boshqa bo'limni so'rayaptimi. Super-admin uchun doim `false` — u butun tashkilotni ko'radi.
+     */
+    public function isOtherDepartment(int $departmentId): bool
+    {
+        $user = $this->user();
+
+        return $user->isDepartmentScoped() && $departmentId !== (int) $user->department_id;
     }
 }

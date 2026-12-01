@@ -46,11 +46,12 @@ class DepartmentController extends Controller
             return $this->xato('NOT_FOUND', 'Bo‘lim topilmadi.', 404);
         }
 
-        if ($id !== (int) $request->user()->department_id) {
+        if ($request->isOtherDepartment($id)) {
             return $this->xato('OTHER_DEPARTMENT', 'Bu bo‘lim xodimlari sizga ko‘rinmaydi: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
         }
 
-        $natija = $this->integration->listFiltered($request->validated());
+        // Yo'ldagi {id} ustun: super-admin uchun scope o'chiq, xodimlar aniq shu bo'lim bo'yicha filtrlanadi.
+        $natija = $this->integration->listFiltered([...$request->validated(), 'department_id' => $id]);
 
         return response()->json([
             'ok' => true,

@@ -40,8 +40,13 @@ class IntegrationEmployeeService
      *
      * @return array{total: int, page: int, limit: int, has_more: bool, items: list<array<string, mixed>>}
      */
-    public function list(?string $search = null, int $limit = self::LIMIT_DEFAULT, int $page = 1, ?string $status = null): array
-    {
+    public function list(
+        ?string $search = null,
+        int $limit = self::LIMIT_DEFAULT,
+        int $page = 1,
+        ?string $status = null,
+        ?int $departmentId = null,
+    ): array {
         $limit = max(1, min($limit, self::LIMIT_MAX));
         $page = max(1, $page);
         $search = trim((string) $search);
@@ -52,6 +57,7 @@ class IntegrationEmployeeService
                     ->orWhere('card', 'like', '%'.$search.'%'),
             ))
             ->when($status !== null, fn (Builder $q) => $q->validity($status))
+            ->when($departmentId !== null, fn (Builder $q) => $q->where('department_id', $departmentId))
             ->orderBy('id');
 
         $total = (clone $query)->toBase()->getCountForPagination();
@@ -71,7 +77,7 @@ class IntegrationEmployeeService
     /**
      * `list()` — ListIntegrationEmployeesRequest::validated() dan (sukut qiymatlari bilan).
      *
-     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null}  $filtr
+     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null, department_id?: int|string|null}  $filtr
      * @return array{total: int, page: int, limit: int, has_more: bool, items: list<array<string, mixed>>}
      */
     public function listFiltered(array $filtr): array
@@ -81,6 +87,7 @@ class IntegrationEmployeeService
             (int) ($filtr['limit'] ?? self::LIMIT_DEFAULT),
             (int) ($filtr['page'] ?? 1),
             $filtr['status'] ?? null,
+            isset($filtr['department_id']) ? (int) $filtr['department_id'] : null,
         );
     }
 

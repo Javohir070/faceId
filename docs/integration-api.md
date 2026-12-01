@@ -18,6 +18,9 @@ oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 | [Terminallar](#get-apidevices--foydalanuvchining-terminallari) | `GET /api/devices` | foydalanuvchiga biriktirilganlar |
 | [Bitta terminal](#get-apidevicesid--bitta-terminal) | `GET /api/devices/{id}` | faqat o‘ziniki (boshqasi 404) |
 
+“Kimniki” — bo‘limli foydalanuvchi uchun. **Super-admin** hamma `GET` yo‘llarida butun tashkilotni ko‘radi, lekin
+yoza olmaydi ([pastda](#super-admin--faqat-oqish)).
+
 Har bir tizim panel **foydalanuvchisi** nomidan ishlaydi:
 
 - xodim o‘sha foydalanuvchining **bo‘limiga** tushadi;
@@ -48,8 +51,9 @@ biriktiring.
 2. **Admin → Sozlamalar → Rollar → Qo‘shish.** Masalan, `integratsiya` rolini oching va “Tashqi API” guruhidan
    faqat **Integratsiya API** ni belgilang. “Hammasini belgilash” uni belgilamaydi.
 3. **Admin → Sozlamalar → Foydalanuvchilar → Qo‘shish.** Tizim uchun foydalanuvchi yarating: uzun tasodifiy parol,
-   xodimlar tushadigan **bo‘lim** va `integratsiya` roli. Bo‘limsiz foydalanuvchi ham, super-admin ham (bo‘limi
-   bo‘lsa ham) API ni ishlata olmaydi — 403: super-admin uchun bo‘lim va terminal cheklovlari ishlamaydi.
+   xodimlar tushadigan **bo‘lim** va `integratsiya` roli. Bo‘limsiz foydalanuvchi API ni ishlata olmaydi — 403.
+   Super-admin faqat o‘qiy oladi (xodim qo‘sha, o‘zgartira olmaydi) — yozadigan tizimga albatta bo‘limli foydalanuvchi
+   oching.
 4. Shu ro‘yxatdagi bog‘lash belgisi orqali foydalanuvchiga **terminallarni** biriktiring — xodim aynan shularga
    yoziladi. Foydalanuvchi qo‘shgan terminallar ham hisoblanadi.
 
@@ -93,13 +97,15 @@ Javob **201**:
 
 ## GET /api/integration/employees — ro‘yxat
 
-API foydalanuvchisi **bo‘limining** xodimlari (boshqa bo‘limlar ko‘rinmaydi), `id` bo‘yicha tartiblangan.
+API foydalanuvchisi **bo‘limining** xodimlari (boshqa bo‘limlar ko‘rinmaydi; super-admin — hamma bo‘limlar), `id`
+bo‘yicha tartiblangan.
 `INTEGRATION_API_SCHEDULE_ID` talab qilinmaydi.
 
 | Parametr | Majburiy | Izoh |
 |---|---|---|
 | `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `32610883`). 100 belgigacha |
 | `status` | yo‘q | Amal qilish muddati holati: `expired`, `expiring`, `active`, `upcoming` (pastda). Boshqa qiymat — 422 |
+| `department_id` | yo‘q | Faqat shu bo‘lim xodimlari. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi id si, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan bo‘lim (bunday bo‘lim yo‘q — bo‘sh ro‘yxat). Son bo‘lmasa — 422 |
 | `limit` | yo‘q | Sukut 200, eng ko‘pi 1000 |
 | `page` | yo‘q | Sukut 1 |
 
@@ -365,6 +371,20 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices/3
             "is_online": true, "last_ping_at": "2026-11-30 09:00:00"}}
 ```
 
+## Super-admin — faqat o‘qish
+
+Rolida `Integratsiya API` ruxsati bo‘lgan super-admin (bo‘limi bo‘lmasa ham) token yoki email + parol bilan hamma `GET`
+yo‘llarini ishlatadi va **butun tashkilotni** ko‘radi:
+
+- `GET /api/integration/employees` — hamma bo‘limlar xodimlari; `?department_id=13` — faqat shu bo‘lim;
+- `GET /api/integration/employees/{jshshir}` — istalgan bo‘lim xodimi;
+- `GET /api/departments/{id}` — istalgan bo‘lim va faqat uning xodimlari;
+- `GET /api/departments`, `GET /api/groups` — bo‘limli foydalanuvchidagidek;
+- `GET /api/devices`, `GET /api/devices/{id}` — tizimdagi **hamma** terminallar (panel’dagidek).
+
+Yozish (`POST`, `PUT`/`PATCH`, `extend`, `DELETE`) super-admin uchun **403** `SUPER_ADMIN`: super-admin uchun bo‘lim va
+terminal cheklovlari ishlamaydi, xodim tizimdagi hamma terminallarga — boshqa tizimlarnikiga ham — yozilib ketardi.
+
 ## Xatolar
 
 | HTTP | `error.code` | Qachon |
@@ -372,10 +392,10 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices/3
 | 401 | `UNAUTHORIZED` | Token yoki email/parol yo‘q yoxud noto‘g‘ri, token muddati tugagan |
 | 403 | `FORBIDDEN` | Rolida `Integratsiya API` ruxsati yo‘q |
 | 403 | `NO_DEPARTMENT` | Foydalanuvchiga bo‘lim biriktirilmagan |
-| 403 | `SUPER_ADMIN` | Super-admin bilan kirilgan — tashqi tizim uchun alohida foydalanuvchi oching |
-| 403 | `OTHER_DEPARTMENT` | `GET /api/departments/{id}` da boshqa bo‘lim id si |
+| 403 | `SUPER_ADMIN` | Super-admin bilan yozishga (`POST`, `PUT`/`PATCH`, `extend`, `DELETE`) urinilgan — yozadigan tizim uchun bo‘limli foydalanuvchi oching |
+| 403 | `OTHER_DEPARTMENT` | Bo‘limli foydalanuvchi boshqa bo‘lim id sini yuborgan: `GET /api/departments/{id}` yoki ro‘yxatda `?department_id=` |
 | 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim yo‘q; `GET /api/devices/{id}` da terminal yo‘q yoki foydalanuvchiniki emas |
-| 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
+| 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`/`department_id`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
 | 429 | `TOO_MANY_ATTEMPTS` | Ko‘p xato parol ([api-auth.md](api-auth.md)) |
 | 502 | `TERMINAL_ERROR` | O‘chirishda terminal xatosi, xodim bazada qoldi |
 | 503 | `NOT_CONFIGURED` | `INTEGRATION_API_SCHEDULE_ID` yo‘q yoki foydalanuvchi bo‘limiga mos emas |

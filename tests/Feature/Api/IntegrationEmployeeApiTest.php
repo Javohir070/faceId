@@ -648,18 +648,79 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->royxat($this->apiUser())->assertOk()->assertJsonPath('total', 1);
     }
 
-    public function test_royxatni_bolimsiz_super_admin_va_ruxsatsiz_ola_olmaydi(): void
+    public function test_royxatni_bolimsiz_va_ruxsatsiz_ola_olmaydi(): void
     {
         $this->terminalYozilmasin();
         $this->mavjudXodim();
 
         $this->royxat($this->apiUser(bolimId: null))->assertForbidden()->assertJsonPath('error.code', 'NO_DEPARTMENT');
         $this->royxat($this->apiUser(ruxsatlar: ['Parking API']))->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+    }
 
-        $admin = $this->apiUser();
-        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->royxat($admin)->assertForbidden()->assertJsonPath('error.code', 'SUPER_ADMIN');
+    /** Super-admin (bo'limsiz ham) butun tashkilot xodimlarini o'qiydi; `department_id` — shu bo'lim xodimlari. */
+    public function test_super_admin_hamma_bolimlar_xodimlarini_oladi(): void
+    {
+        $this->terminalYozilmasin();
+        $oziniki = $this->mavjudXodim();
+        $fond = Department::factory()->create();
+        $begona = Employee::factory()->create(['department_id' => $fond->id]);
+        $admin = $this->superAdmin();
+
+        $javob = $this->royxat($admin)->assertOk()->assertJsonPath('total', 2);
+        $this->assertSame([$oziniki->id, $begona->id], array_column($javob->json('employees'), 'id'));
+
+        $this->royxat($admin, '?department_id='.$fond->id)
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('employees.0.id', $begona->id);
+
+        $this->royxat($admin, '?department_id=999999')->assertOk()->assertJsonPath('total', 0);
+    }
+
+    /** Bo'limli foydalanuvchi: o'z bo'limi — oddiy ro'yxat, boshqa bo'lim — 403, xodim ma'lumoti yo'q. */
+    public function test_bolim_filtri_bolimli_foydalanuvchiga(): void
+    {
+        $this->terminalYozilmasin();
+        $this->mavjudXodim();
+        $fond = Department::factory()->create();
+        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $fond->id]);
+        $user = $this->apiUser();
+
+        $this->royxat($user, '?department_id='.$this->bolim->id)
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('employees.0.jshshir', '32610883420049');
+
+        $javob = $this->royxat($user, '?department_id='.$fond->id)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
+        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+
+        $this->royxat($user, '?department_id=abc')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('department_id');
+    }
+
+    /** Super-admin faqat o'qiydi: hech bir yozish yo'lidan o'tmaydi (hamma terminallarga yozilib ketardi). */
+    public function test_super_admin_yoza_olmaydi(): void
+    {
+        $this->terminalYozilmasin();
+        $xodim = $this->mavjudXodim();
+        $admin = $this->superAdmin();
+        $basic = $this->basic($admin);
+
+        foreach ([
+            $this->postJson(self::URL, $this->payload(['jshshir' => '42201995510012']), $basic),
+            $this->putJson(self::URL.'/'.$xodim->card, ['last_name' => 'Buzildi'], $basic),
+            $this->patchJson(self::URL.'/'.$xodim->card, ['last_name' => 'Buzildi'], $basic),
+            $this->postJson(self::URL.'/'.$xodim->card.'/extend', ['valid_to' => '2099-12-31 23:59:59'], $basic),
+            $this->deleteJson(self::URL.'/'.$xodim->card, [], $basic),
+        ] as $javob) {
+            $javob->assertForbidden()->assertJsonPath('error.code', 'SUPER_ADMIN');
+        }
+
+        $this->assertSame('Aminov', $xodim->fresh()->last_name);
+        $this->assertSame(1, Employee::withoutGlobalScopes()->count());
     }
 
     /**
@@ -997,18 +1058,24 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->korsat($user, '99999999999999')->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
     }
 
-    public function test_xodimni_bolimsiz_super_admin_va_ruxsatsiz_ola_olmaydi(): void
+    public function test_xodimni_bolimsiz_va_ruxsatsiz_ola_olmaydi(): void
     {
         $this->terminalYozilmasin();
         $this->mavjudXodim();
 
         $this->korsat($this->apiUser(bolimId: null), '32610883420049')->assertForbidden()->assertJsonPath('error.code', 'NO_DEPARTMENT');
         $this->korsat($this->apiUser(ruxsatlar: ['Parking API']), '32610883420049')->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+    }
 
-        $admin = $this->apiUser();
-        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->korsat($admin, '32610883420049')->assertForbidden()->assertJsonPath('error.code', 'SUPER_ADMIN');
+    public function test_super_admin_istalgan_bolim_xodimini_koradi(): void
+    {
+        $this->terminalYozilmasin();
+        $begona = $this->mavjudXodim(Department::factory()->create());
+
+        $this->korsat($this->superAdmin(), '32610883420049')
+            ->assertOk()
+            ->assertJsonPath('employee.id', $begona->id)
+            ->assertJsonPath('employee.department_id', $begona->department_id);
     }
 
     private function royxat(User $user, string $query = ''): TestResponse
@@ -1058,6 +1125,16 @@ class IntegrationEmployeeApiTest extends TestCase
     private function tahrirla(User $user, string $jshshir, array $payload): TestResponse
     {
         return $this->putJson(self::URL.'/'.$jshshir, $payload, $this->basic($user));
+    }
+
+    /** Bo'limsiz super-admin, `Integratsiya API` ruxsati bilan. */
+    private function superAdmin(): User
+    {
+        $admin = $this->apiUser(bolimId: null);
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $admin->fresh();
     }
 
     private function apiUser(?int $bolimId = -1, array $ruxsatlar = [self::RUXSAT]): User
