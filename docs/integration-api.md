@@ -15,6 +15,7 @@ oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 | [Bo‘limlar](#get-apidepartments--bolimlar) | `GET /api/departments` | butun tashkilot |
 | [Bo‘lim va uning xodimlari](#get-apidepartmentsid--bolim-va-uning-xodimlari) | `GET /api/departments/{id}` | faqat o‘z bo‘limi (boshqasi 403) |
 | [Guruhlar](#get-apigroups--guruhlar) (`?department_id=` bilan) | `GET /api/groups` | butun tashkilot |
+| [Guruh va uning xodimlari](#get-apigroupsid--guruh-va-uning-xodimlari) | `GET /api/groups/{id}` | faqat o‘z bo‘limi guruhi (boshqasi 403) |
 | [Terminallar](#get-apidevices--foydalanuvchining-terminallari) | `GET /api/devices` | foydalanuvchiga biriktirilganlar |
 | [Bitta terminal](#get-apidevicesid--bitta-terminal) | `GET /api/devices/{id}` | faqat o‘ziniki (boshqasi 404) |
 
@@ -316,6 +317,29 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups?departm
 ]}
 ```
 
+## GET /api/groups/{id} — guruh va uning xodimlari
+
+Guruh ma’lumoti (ro‘yxatdagi maydonlar) va **shu guruhda turgan** xodimlar — ichki (bola) guruhlardagilarsiz,
+`employees_count` bilan bir xil. Xodimlar qismi `GET /api/integration/employees` bilan aynan bir xil: o‘sha maydonlar
+(rasmsiz), `search`, `status`, `limit`, `page` va 422 lar.
+
+```bash
+curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups/40?status=expired"
+```
+
+```json
+{"ok": true,
+ "group": {"id": 40, "name": "Boshqarma", "department_id": 13, "parent_id": null, "employees_count": 12},
+ "count": 1, "total": 1, "page": 1, "limit": 200, "has_more": false,
+ "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+                "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
+                "position": null, "department_id": 13, "group_id": 40,
+                "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
+```
+
+- Boshqa bo‘lim guruhi → **403** `OTHER_DEPARTMENT` (xodimlar berilmaydi). Super-admin istalgan guruhni oladi.
+- Bunday guruh yo‘q → **404** `NOT_FOUND`.
+
 ## GET /api/devices — foydalanuvchining terminallari
 
 API foydalanuvchisi qo‘shgan yoki unga biriktirilgan terminallar — xodim aynan shularga yoziladi (`POST`, `PUT`,
@@ -379,6 +403,7 @@ yo‘llarini ishlatadi va **butun tashkilotni** ko‘radi:
 - `GET /api/integration/employees` — hamma bo‘limlar xodimlari; `?department_id=13` — faqat shu bo‘lim;
 - `GET /api/integration/employees/{jshshir}` — istalgan bo‘lim xodimi;
 - `GET /api/departments/{id}` — istalgan bo‘lim va faqat uning xodimlari;
+- `GET /api/groups/{id}` — istalgan guruh va uning xodimlari;
 - `GET /api/departments`, `GET /api/groups` — bo‘limli foydalanuvchidagidek;
 - `GET /api/devices`, `GET /api/devices/{id}` — tizimdagi **hamma** terminallar (panel’dagidek).
 
@@ -393,8 +418,8 @@ terminal cheklovlari ishlamaydi, xodim tizimdagi hamma terminallarga — boshqa 
 | 403 | `FORBIDDEN` | Rolida `Integratsiya API` ruxsati yo‘q |
 | 403 | `NO_DEPARTMENT` | Foydalanuvchiga bo‘lim biriktirilmagan |
 | 403 | `SUPER_ADMIN` | Super-admin bilan yozishga (`POST`, `PUT`/`PATCH`, `extend`, `DELETE`) urinilgan — yozadigan tizim uchun bo‘limli foydalanuvchi oching |
-| 403 | `OTHER_DEPARTMENT` | Bo‘limli foydalanuvchi boshqa bo‘lim id sini yuborgan: `GET /api/departments/{id}` yoki ro‘yxatda `?department_id=` |
-| 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim yo‘q; `GET /api/devices/{id}` da terminal yo‘q yoki foydalanuvchiniki emas |
+| 403 | `OTHER_DEPARTMENT` | Bo‘limli foydalanuvchi boshqa bo‘limni so‘ragan: `GET /api/departments/{id}`, boshqa bo‘lim guruhi bilan `GET /api/groups/{id}` yoki ro‘yxatda `?department_id=` |
+| 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim, `GET /api/groups/{id}` da bunday guruh yo‘q; `GET /api/devices/{id}` da terminal yo‘q yoki foydalanuvchiniki emas |
 | 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`/`department_id`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
 | 429 | `TOO_MANY_ATTEMPTS` | Ko‘p xato parol ([api-auth.md](api-auth.md)) |
 | 502 | `TERMINAL_ERROR` | O‘chirishda terminal xatosi, xodim bazada qoldi |

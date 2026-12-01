@@ -46,6 +46,7 @@ class IntegrationEmployeeService
         int $page = 1,
         ?string $status = null,
         ?int $departmentId = null,
+        ?int $groupId = null,
     ): array {
         $limit = max(1, min($limit, self::LIMIT_MAX));
         $page = max(1, $page);
@@ -58,6 +59,7 @@ class IntegrationEmployeeService
             ))
             ->when($status !== null, fn (Builder $q) => $q->validity($status))
             ->when($departmentId !== null, fn (Builder $q) => $q->where('department_id', $departmentId))
+            ->when($groupId !== null, fn (Builder $q) => $q->where('group_id', $groupId))
             ->orderBy('id');
 
         $total = (clone $query)->toBase()->getCountForPagination();
@@ -77,7 +79,9 @@ class IntegrationEmployeeService
     /**
      * `list()` — ListIntegrationEmployeesRequest::validated() dan (sukut qiymatlari bilan).
      *
-     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null, department_id?: int|string|null}  $filtr
+     * `group_id` so'rovdan kelmaydi (qoidalarda yo'q) — faqat `GET /api/groups/{id}` o'zi qo'yadi.
+     *
+     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null, department_id?: int|string|null, group_id?: int|null}  $filtr
      * @return array{total: int, page: int, limit: int, has_more: bool, items: list<array<string, mixed>>}
      */
     public function listFiltered(array $filtr): array
@@ -88,6 +92,7 @@ class IntegrationEmployeeService
             (int) ($filtr['page'] ?? 1),
             $filtr['status'] ?? null,
             isset($filtr['department_id']) ? (int) $filtr['department_id'] : null,
+            isset($filtr['group_id']) ? (int) $filtr['group_id'] : null,
         );
     }
 

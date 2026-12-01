@@ -60,6 +60,67 @@ class ApiGroupsTest extends TestCase
             ->assertJsonValidationErrors('department_id');
     }
 
+    /** O'z bo'limi guruhi: guruh ma'lumoti va faqat shu guruhdagi xodimlar (ichki guruhlarnikisiz). */
+    public function test_oz_bolimi_guruhi_xodimlari_bilan_qaytadi(): void
+    {
+        [$agentlik, , $boshqarma, $bolim] = $this->tuzilma();
+        $ichki = Employee::factory()->create(['department_id' => $agentlik->id, 'group_id' => $bolim->id]);
+        $boshqarmadagilar = Employee::query()->withoutGlobalScopes()->where('group_id', $boshqarma->id)->orderBy('id')->pluck('id')->all();
+
+        $javob = $this->getJson(self::URL.'/'.$boshqarma->id, $this->basic($this->apiUser($agentlik->id)))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('group', [
+                'id' => $boshqarma->id, 'name' => 'Boshqarma', 'department_id' => $agentlik->id, 'parent_id' => null, 'employees_count' => 2,
+            ])
+            ->assertJsonPath('total', 2)
+            ->assertJsonPath('page', 1)
+            ->assertJsonPath('has_more', false);
+
+        $this->assertSame($boshqarmadagilar, array_column($javob->json('employees'), 'id'));
+        $this->assertNotContains($ichki->id, array_column($javob->json('employees'), 'id'));
+        $this->assertSame(
+            ['id', 'jshshir', 'fish', 'last_name', 'first_name', 'middle_name', 'gender', 'position', 'department_id', 'group_id', 'valid_from', 'valid_to'],
+            array_keys($javob->json('employees.0')),
+        );
+
+        $this->getJson(self::URL.'/'.$boshqarma->id.'?limit=1', $this->basic($this->apiUser($agentlik->id)))
+            ->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('has_more', true);
+    }
+
+    /** Boshqa bo'lim guruhi — 403, xodim ma'lumoti yo'q; bunday guruh yo'q — 404. */
+    public function test_boshqa_bolim_guruhi_403_yoq_guruh_404(): void
+    {
+        [$agentlik, , , , $kassa] = $this->tuzilma();
+        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $kassa->department_id, 'group_id' => $kassa->id]);
+        $user = $this->apiUser($agentlik->id);
+
+        $javob = $this->getJson(self::URL.'/'.$kassa->id, $this->basic($user))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
+        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+
+        $this->getJson(self::URL.'/999999', $this->basic($user))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+    }
+
+    public function test_super_admin_istalgan_guruh_xodimlarini_oladi(): void
+    {
+        [, , , , $kassa] = $this->tuzilma();
+        $admin = $this->apiUser(null);
+        $admin->assignRole(Role::findOrCreate('super-admin', 'web'));
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->getJson(self::URL.'/'.$kassa->id, $this->basic($admin))
+            ->assertOk()
+            ->assertJsonPath('group.id', $kassa->id)
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('employees.0.group_id', $kassa->id);
+    }
+
     public function test_loginsiz_401_ruxsatsiz_403(): void
     {
         $this->getJson(self::URL)->assertUnauthorized();

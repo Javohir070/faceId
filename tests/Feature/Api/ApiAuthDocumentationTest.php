@@ -52,6 +52,7 @@ class ApiAuthDocumentationTest extends TestCase
         $this->assertSame($kutilgan, $yollar['/devices/{id}']['get']['security'] ?? null, 'devices/{id}');
         $this->assertSame($kutilgan, $yollar['/departments/{id}']['get']['security'] ?? null, 'departments/{id}');
         $this->assertSame($kutilgan, $yollar['/groups']['get']['security'] ?? null, 'groups');
+        $this->assertSame($kutilgan, $yollar['/groups/{id}']['get']['security'] ?? null, 'groups/{id}');
     }
 
     /** Integratsiya ro'yxatida `status` filtri — to'rtala muddat holati bilan. */

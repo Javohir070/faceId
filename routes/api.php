@@ -95,6 +95,10 @@ Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class.':r
         ->whereNumber('id')
         ->name('api.departments.show');
     Route::get('/groups', [GroupController::class, 'index'])->name('api.groups');
+    // Guruh va uning xodimlari — faqat o‘z bo‘limi guruhi (boshqasi 403).
+    Route::get('/groups/{id}', [GroupController::class, 'show'])
+        ->whereNumber('id')
+        ->name('api.groups.show');
     Route::get('/devices', [DeviceController::class, 'index'])->name('api.devices');
     Route::get('/devices/{id}', [DeviceController::class, 'show'])
         ->whereNumber('id')

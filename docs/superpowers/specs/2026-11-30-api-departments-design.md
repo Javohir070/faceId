@@ -63,6 +63,18 @@ Foydalanuvchi so‘rovi: “guruhlar list ham chiqish kerak va department id yub
 - Claude qarori: guruhlar **butun tashkilot** bo‘yicha (`/api/departments` kabi) — so‘rovning o‘zi istalgan bo‘lim
   id si bilan filtrlashni nazarda tutadi, guruh nomi shaxsiy ma’lumot emas. Xodimlar baribir faqat o‘z bo‘limida.
 
+### GET /api/groups/{id} (2026-12-01)
+
+Foydalanuvchi so‘rovi: “api/groups/id ham chiqish kerak”. `/api/departments/{id}` bilan bir xil qoida:
+
+- `{"ok": true, "group": {...ro‘yxatdagi maydonlar}, "count", "total", "page", "limit", "has_more", "employees": [...]}`;
+  xodimlar `ListIntegrationEmployeesRequest` filtrlari bilan, rasmsiz.
+- Bo‘limli foydalanuvchi: o‘z bo‘limi guruhi → 200, boshqa bo‘lim guruhi → 403 `OTHER_DEPARTMENT`; super-admin —
+  istalgan guruh. Yo‘q id → 404 `NOT_FOUND`.
+- Claude qarori: xodimlar — faqat **shu guruhda turganlar**, ichki (bola) guruhlardagilar kirmaydi: `employees_count`
+  ham shunday sanaydi, va daraxtni tashqi tizim `parent_id` orqali o‘zi yig‘a oladi. `group_id` filtri faqat shu
+  yo‘l uchun (so‘rovdan qabul qilinmaydi).
+
 ## Qo‘shimcha: GET /api/devices — qurilmalar (2026-11-30)
 
 Foydalanuvchi so‘rovi: “Qurilmalar ham chiqish kerak list”. Qaror (AskUserQuestion): **faqat o‘z qurilmalari** —

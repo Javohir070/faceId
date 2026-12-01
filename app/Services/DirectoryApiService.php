@@ -81,21 +81,49 @@ class DirectoryApiService
      */
     public function groups(?int $departmentId = null): array
     {
-        return Group::query()
-            ->withoutGlobalScopes()
+        return $this->guruhlarSorovi()
             ->when($departmentId !== null, fn (Builder $q) => $q->where('department_id', $departmentId))
-            ->withCount(['employees' => fn (Builder $q) => $q->withoutGlobalScopes()])
             ->orderBy('department_id')
             ->orderBy('name')
             ->get()
-            ->map(fn (Group $guruh): array => [
-                'id' => $guruh->id,
-                'name' => $guruh->name,
-                'department_id' => $guruh->department_id,
-                'parent_id' => $guruh->parent_id,
-                'employees_count' => (int) $guruh->employees_count,
-            ])
+            ->map(fn (Group $guruh): array => $this->guruh($guruh))
             ->all();
+    }
+
+    /**
+     * Bitta guruh id bo'yicha — ro'yxatdagi bilan bir xil maydonlar. Topilmasa `null`.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function group(int $id): ?array
+    {
+        $guruh = $this->guruhlarSorovi()->find($id);
+
+        return $guruh ? $this->guruh($guruh) : null;
+    }
+
+    /**
+     * @return Builder<Group>
+     */
+    private function guruhlarSorovi(): Builder
+    {
+        return Group::query()
+            ->withoutGlobalScopes()
+            ->withCount(['employees' => fn (Builder $q) => $q->withoutGlobalScopes()]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function guruh(Group $guruh): array
+    {
+        return [
+            'id' => $guruh->id,
+            'name' => $guruh->name,
+            'department_id' => $guruh->department_id,
+            'parent_id' => $guruh->parent_id,
+            'employees_count' => (int) $guruh->employees_count,
+        ];
     }
 
     /**
