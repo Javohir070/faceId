@@ -223,14 +223,14 @@ function DeviceEmployeesPanel({ deviceId, employees }) {
                     />
                     <span>ta yozuv</span>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
                     <span className="text-sm text-ink-muted">Qidiruv:</span>
                     <Input
                         allowClear
                         placeholder="Ism, JSHSHIR yoki bo‘lim"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="min-w-[220px]"
+                        className="min-w-0 sm:min-w-[220px]"
                     />
                 </div>
             </div>
@@ -250,9 +250,9 @@ function DeviceEmployeesPanel({ deviceId, employees }) {
                                 </th>
                             ) : null}
                             <th className="w-12">№</th>
-                            <th>F.I.Sh.</th>
+                            <th className="col-name">F.I.Sh.</th>
                             <th>JSHSHIR</th>
-                            <th>Bo&apos;lim</th>
+                            <th className="col-name">Bo&apos;lim</th>
                             <th>Holat</th>
                         </tr>
                     </thead>
@@ -439,11 +439,11 @@ function PendingRemovalsPanel({ rows }) {
                     <thead>
                         <tr>
                             <th className="w-12">№</th>
-                            <th>F.I.Sh.</th>
+                            <th className="col-name">F.I.Sh.</th>
                             <th>Nima o‘chiriladi</th>
                             <th>O‘chirilgan vaqt</th>
                             <th>Holat</th>
-                            <th>Oxirgi xato</th>
+                            <th className="col-name">Oxirgi xato</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -547,7 +547,7 @@ export default function Show({ device, pendingRemovals = [] }) {
                     </div>
                 </div>
 
-                <div className="grid gap-8 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
                     <section>
                         <h2 className="mb-1 text-base font-extrabold text-ink">Qurilma haqida</h2>
                         <p className="mb-2 text-sm text-ink-muted">Asosiy identifikatsiya ma’lumotlari</p>
@@ -591,7 +591,7 @@ export default function Show({ device, pendingRemovals = [] }) {
 
                 <div className="border-t border-line pt-4">
                     <h2 className="mb-3 text-base font-extrabold text-ink">Vaqtlar</h2>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                             <p className="text-xs font-bold text-ink-muted">Yaratilgan</p>
                             <p className="mt-1 text-sm font-semibold text-ink">{device.created_at || '—'}</p>

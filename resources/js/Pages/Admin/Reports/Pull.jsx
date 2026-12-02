@@ -270,7 +270,7 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                     <DatePicker
                         className="w-full"
                         placeholder="Sana dan"
@@ -342,7 +342,7 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
                                 <th className="w-12">№</th>
                                 <th>Holat</th>
                                 <th>IP</th>
-                                <th>Nomi</th>
+                                <th className="col-name">Nomi</th>
                                 <th>Tur</th>
                             </tr>
                         </thead>
@@ -409,7 +409,7 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
                         <thead>
                             <tr>
                                 <th>Sana</th>
-                                <th>Qurilma</th>
+                                <th className="col-name">Qurilma</th>
                                 <th className="text-right">Qurilmada</th>
                                 <th className="text-right">Tizimda</th>
                                 <th className="text-right">Tiklandi</th>

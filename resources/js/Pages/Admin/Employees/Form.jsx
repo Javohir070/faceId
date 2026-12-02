@@ -80,16 +80,16 @@ export default function Form({
         <AdminLayout title={isEdit ? 'Xodimni tahrirlash' : "Xodim qo'shish"}>
             <FormCard
                 title={isEdit ? 'Xodimni tahrirlash' : 'Yangi xodim'}
-                subtitle="Chapda ma'lumotlar, o'ngda yuz rasmi — ochiq va qulay."
+                subtitle="Xodim ma’lumotlari va yuz rasmini kiriting."
                 backHref={route('admin.employees.index')}
                 onSubmit={submit}
                 processing={processing}
                 cancelHref={route('admin.employees.index')}
                 width="full"
             >
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] xl:items-start">
-                    <div className="space-y-4">
-                        <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] xl:items-start">
+                    <div className="min-w-0 space-y-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <FormField label="Familiya" htmlFor="employee-last-name" error={errors.last_name} required>
                                 <Input
                                     id="employee-last-name"
@@ -135,7 +135,7 @@ export default function Form({
                             </FormField>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
                                 label="JSHSHIR"
                                 error={errors.card}
@@ -175,7 +175,7 @@ export default function Form({
                             </FormField>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
                                 label="Bo'lim"
                                 error={errors.department_id}
@@ -243,7 +243,7 @@ export default function Form({
                             </FormField>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField label="Jadval" error={errors.schedule_id} required>
                                 <Select
                                     className="w-full"
@@ -267,7 +267,7 @@ export default function Form({
                             </FormField>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField label="Amal qilish boshlanishi" error={errors.valid_from_dt} required>
                                 <Input
                                     size="large"
@@ -290,7 +290,7 @@ export default function Form({
                         </div>
                     </div>
 
-                    <aside className="rounded-2xl border border-line bg-surface-muted/50 p-5 xl:sticky xl:top-4">
+                    <aside className="min-w-0 rounded-2xl border border-line bg-surface-muted/50 p-5 xl:sticky xl:top-4">
                         <FaceCaptureField
                             value={data.face}
                             existingPreview={employee?.face_preview || null}

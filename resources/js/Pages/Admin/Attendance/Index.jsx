@@ -190,7 +190,7 @@ export default function Index({
                 <div className="space-y-5">
                     <AttendanceStats stats={stats} />
 
-                    <section className="rounded-xl border border-line bg-surface p-5">
+                    <section className="rounded-xl border border-line bg-surface p-3 sm:p-5">
                         <AttendanceGrid
                             days={days}
                             rows={rows?.data ?? []}

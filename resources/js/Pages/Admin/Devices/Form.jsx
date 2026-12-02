@@ -31,7 +31,7 @@ export default function Form({ device, categories = [] }) {
         <AdminLayout title={isEdit ? 'Qurilmani tahrirlash' : "Qurilma qo'shish"}>
             <FormCard
                 title={isEdit ? 'Qurilmani tahrirlash' : 'Yangi qurilma'}
-                subtitle="Ulanish ma'lumotlari va kategoriya ni belgilang."
+                subtitle="Ulanish ma'lumotlari va kategoriyani belgilang."
                 backHref={route('admin.devices.index')}
                 onSubmit={submit}
                 processing={processing}
@@ -52,7 +52,7 @@ export default function Form({ device, categories = [] }) {
                     />
                 </FormField>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormField label="Nomi" error={errors.name} required>
                         <Input
                             value={data.name}
@@ -75,7 +75,7 @@ export default function Form({ device, categories = [] }) {
                     </FormField>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormField label="Tartib (order)" error={errors.order}>
                         <InputNumber
                             className="w-full"
@@ -91,7 +91,7 @@ export default function Form({ device, categories = [] }) {
                     </FormField>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormField label="IP manzil" error={errors.ip_address} required>
                         <Input
                             value={data.ip_address}
@@ -123,7 +123,7 @@ export default function Form({ device, categories = [] }) {
                     </Checkbox>
                 </FormField>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <FormField label="Login" error={errors.user} required>
                         <Input
                             value={data.user}

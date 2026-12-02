@@ -210,7 +210,7 @@ export default function Show({
                 deleteHref={route('admin.employees.destroy', employee.id)}
             />
 
-            <div className="grid items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
                 <aside className="space-y-5">
                     <ProfileCard employee={employee} canGroups={Boolean(can.groups)} />
                     <EmployeeDevicesPanel employeeId={employee.id} devices={employee.devices ?? []} />

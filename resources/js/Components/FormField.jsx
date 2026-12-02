@@ -10,7 +10,7 @@ export default function FormField({
     children,
 }) {
     return (
-        <div className={className}>
+        <div className={`min-w-0 ${className}`}>
             {label && (
                 <label htmlFor={htmlFor} className="label">
                     {label}

@@ -193,7 +193,7 @@ export default function Index({
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
                     <Input
                         allowClear
                         placeholder="Qidiruv (ism / JSHSHIR)"
@@ -333,12 +333,12 @@ export default function Index({
                                 </th>
                             ) : null}
                             <th className="w-16">N#</th>
-                            <th>F.I.Sh.</th>
+                            <th className="col-name">F.I.Sh.</th>
                             <th>JSHSHIR</th>
                             <th>Jins</th>
-                            <th>Lavozim</th>
-                            <th>Bo&apos;lim</th>
-                            <th>Jadval</th>
+                            <th className="col-text">Lavozim</th>
+                            <th className="col-text">Bo&apos;lim</th>
+                            <th className="col-text">Jadval</th>
                             <th>Yuz</th>
                             <th>Amal qilish</th>
                             <th className="text-right">Amallar</th>
@@ -375,10 +375,9 @@ export default function Index({
                                         {employee.has_face ? 'Bor' : "Yo'q"}
                                     </StatusTag>
                                 </td>
-                                <td className="font-medium text-ink-muted">
-                                    {employee.valid_from_dt}
-                                    {' — '}
-                                    {employee.valid_to_dt}
+                                <td className="whitespace-nowrap font-medium text-ink-muted">
+                                    <div>{`${employee.valid_from_dt} —`}</div>
+                                    <div>{employee.valid_to_dt}</div>
                                     {validityTags[employee.validity] ? (
                                         <div className="mt-1">
                                             <StatusTag tone={validityTags[employee.validity].tone}>

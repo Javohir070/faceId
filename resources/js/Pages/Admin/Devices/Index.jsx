@@ -116,7 +116,7 @@ export default function Index({
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
                     <Input
                         allowClear
                         placeholder="Qidiruv (nomi / IP / login)"
@@ -201,7 +201,7 @@ export default function Index({
                                 />
                             </th>
                             <th className="w-12">№</th>
-                            <th><SortableHeader>Nomi</SortableHeader></th>
+                            <th className="col-name"><SortableHeader>Nomi</SortableHeader></th>
                             <th><SortableHeader>IP</SortableHeader></th>
                             <th><SortableHeader>Port</SortableHeader></th>
                             <th><SortableHeader>Foydalanuvchi</SortableHeader></th>

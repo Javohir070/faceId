@@ -78,7 +78,7 @@ function DevicesSection({ devices }) {
                 <h2 className="text-base font-extrabold text-ink">Qurilmalar</h2>
                 <Link
                     href={route('admin.devices.index')}
-                    className="shrink-0 text-xs font-bold text-brand-600 transition hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+                    className="-my-2 shrink-0 py-2 text-xs font-bold text-brand-600 transition hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
                 >
                     Barchasi
                 </Link>
@@ -87,7 +87,7 @@ function DevicesSection({ devices }) {
                 <table className="data-table">
                     <thead>
                         <tr>
-                            <th>Nomi</th>
+                            <th className="col-name">Nomi</th>
                             <th>IP</th>
                             <th>Turi</th>
                             <th>Holat</th>

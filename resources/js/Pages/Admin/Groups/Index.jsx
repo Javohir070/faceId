@@ -8,13 +8,14 @@ import {
     ExpandOutlined,
     LockOutlined,
     EyeOutlined,
+    MoreOutlined,
     PlusOutlined,
     RightOutlined,
     SearchOutlined,
     TeamOutlined,
     UserOutlined,
 } from '@ant-design/icons';
-import { App as AntApp, Button, Checkbox, Input, Select, Tooltip } from 'antd';
+import { App as AntApp, Button, Checkbox, Dropdown, Input, Select, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { route } from '../../../routes';
@@ -131,6 +132,17 @@ function GroupRow({ node, depth, ctx }) {
     const hasChildren = children.length > 0;
     const open = ctx.isOpen(node.key);
     const checked = ctx.selected.has(node.id);
+    const edit = () => ctx.openEdit({
+        id: node.id,
+        name: node.title,
+        department_id: node.department_id,
+        parent_id: node.parent_id,
+    });
+    const phoneActions = [
+        { key: 'members', icon: <TeamOutlined />, label: 'Xodimlarni ko‘rish', onClick: () => ctx.showMembers(`group:${node.id}`) },
+        { key: 'show', icon: <EyeOutlined />, label: 'Ko‘rish', onClick: () => router.visit(route('admin.groups.show', node.id)) },
+        ...(ctx.canEdit ? [{ key: 'edit', icon: <EditOutlined />, label: 'Tahrirlash', onClick: edit }] : []),
+    ];
 
     return (
         <li>
@@ -178,8 +190,18 @@ function GroupRow({ node, depth, ctx }) {
                     </div>
                 </div>
                 <EmployeeCount count={node.employees_count} />
-                {/* Telefonda yashirin: nom bosilsa xodimlar paneli ochiladi, guruh sahifasi esa "Ko‘rish" orqali. */}
-                <div className="hidden shrink-0 items-center gap-1 opacity-0 transition-opacity duration-150 ease-productive group-hover/row:opacity-100 group-focus-within/row:opacity-100 sm:flex">
+                {/* Telefonda uchta tugma sig‘maydi: shu amallar bitta menyuda. */}
+                <Dropdown menu={{ items: phoneActions }} trigger={['click']} placement="bottomRight">
+                    <button
+                        type="button"
+                        className="table-action-view shrink-0 sm:!hidden"
+                        aria-label={`«${node.title}» amallari`}
+                    >
+                        <MoreOutlined aria-hidden="true" />
+                    </button>
+                </Dropdown>
+                {/* Sichqonchasiz ekranda (planshet) tugmalar doim ko‘rinadi. */}
+                <div className="hidden shrink-0 items-center gap-1 opacity-0 transition-opacity duration-150 ease-productive group-focus-within/row:opacity-100 group-hover/row:opacity-100 sm:flex [@media(hover:none)]:opacity-100">
                     <Tooltip title="Xodimlarni ko‘rish">
                         <button
                             type="button"
@@ -205,12 +227,7 @@ function GroupRow({ node, depth, ctx }) {
                                 type="button"
                                 className="table-action-edit"
                                 aria-label={`«${node.title}» guruhini tahrirlash`}
-                                onClick={() => ctx.openEdit({
-                                    id: node.id,
-                                    name: node.title,
-                                    department_id: node.department_id,
-                                    parent_id: node.parent_id,
-                                })}
+                                onClick={edit}
                             >
                                 <EditOutlined aria-hidden="true" />
                             </button>

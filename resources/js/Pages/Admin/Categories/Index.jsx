@@ -39,7 +39,7 @@ export default function Index({ categories, drawer: initialDrawer = null }) {
                     <thead>
                         <tr>
                             <th className="w-16">N#</th>
-                            <th>Nomi</th>
+                            <th className="col-name">Nomi</th>
                             <th>Qurilmalar</th>
                             <th className="text-right">Amallar</th>
                         </tr>

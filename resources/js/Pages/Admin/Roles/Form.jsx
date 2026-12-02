@@ -51,7 +51,7 @@ function PermissionMatrix({ groups, selected, onChange }) {
                 <table className="w-full min-w-[560px] text-sm">
                     <thead>
                         <tr className="text-xs font-bold text-ink-muted">
-                            <th className="px-4 py-2.5 text-left">Bo‘lim</th>
+                            <th className="sticky left-0 z-10 bg-surface px-4 py-2.5 text-left">Bo‘lim</th>
                             <th className="w-24 px-2 py-2.5 text-center">Ko‘rish</th>
                             {ACTIONS.map((action) => (
                                 <th key={action.key} className="w-24 px-2 py-2.5 text-center">{action.label}</th>
@@ -65,21 +65,23 @@ function PermissionMatrix({ groups, selected, onChange }) {
                                     colSpan={ACTIONS.length + 2}
                                     className="border-t border-line bg-surface-muted px-4 py-2 text-left text-xs font-extrabold uppercase tracking-wide text-ink-subtle"
                                 >
-                                    {group}
+                                    <span className="sticky left-4">{group}</span>
                                 </th>
                             </tr>
                             {rows.some((row) => row.api) && (
                                 <tr>
                                     <td colSpan={ACTIONS.length + 2} className="border-t border-line px-4 py-2 text-xs text-ink-muted">
-                                        Tashqi tizimlar uchun: Parking API hamma bo‘limlar xodimlarini JSHSHIR bilan beradi, Integratsiya API
-                                        xodim qo‘shib terminallarga darhol yozadi. “Hammasini belgilash” bularni belgilamaydi — faqat tashqi
-                                        tizim foydalanuvchisiga bering.
+                                        <div className="sticky left-4 max-w-[calc(100vw-8rem)] sm:max-w-none">
+                                            Tashqi tizimlar uchun: Parking API hamma bo‘limlar xodimlarini JSHSHIR bilan beradi, Integratsiya
+                                            API xodim qo‘shib terminallarga darhol yozadi. “Hammasini belgilash” bularni belgilamaydi — faqat
+                                            tashqi tizim foydalanuvchisiga bering.
+                                        </div>
                                     </td>
                                 </tr>
                             )}
                             {rows.map((row) => (
                                 <tr key={row.id} className="transition-colors duration-150 ease-productive hover:bg-surface-muted/60">
-                                    <td className="border-t border-line px-4 py-2.5 font-semibold text-ink">{row.name}</td>
+                                    <td className="sticky left-0 z-10 border-t border-line bg-surface px-4 py-2.5 font-semibold text-ink">{row.name}</td>
                                     <td className="border-t border-line px-2 py-2.5 text-center">
                                         <Checkbox
                                             checked={isOn(row.name)}

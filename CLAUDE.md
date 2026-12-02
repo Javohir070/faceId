@@ -169,6 +169,7 @@ Every recipient sees only what they could see in the panel. `TelegramNotifier::n
 - Navigate with Inertia `Link` / `router` / `useForm`; never raw `<a>` or `fetch` for internal routes.
 - Reuse the shared components (`PageHeader`, `TableShell`, `FormCard`, `FormField`, `ShowPage`, `Pagination`, `FlashMessages`, `FaceCaptureField`) instead of re-writing CRUD markup.
 - Small reference lists (categories, departments, schedules, permissions) have no Form/Show pages: create and edit happen in a right-side drawer on the index (`FormDrawer` + `useFormDrawer`, `onCreate`/`onEdit` on `PageHeader`/`TableShell`/`ResourceActions`). Their controllers use `Concerns\OpensFormDrawer`; the old `create`/`edit`/`show` routes redirect to the index with `?create=1` / `?edit={id}` so existing links still open the drawer. Groups use the same drawer on their tree index but keep a real Show page; `?create=1` also takes `parent_id` / `department_id` to prefill it.
+- Phones: start every form and filter grid with `grid-cols-1` (without it a long `Select` value pushes the page sideways), and give table columns holding names `col-name` (other long text `col-text`). Controls shown only on hover need a touch alternative. Check 320, 375, 768 and 1440 px with long names: only tables may scroll sideways.
 - Never edit generated files under `public/build`.
 
 Design rules are specified in [DESIGN.md](DESIGN.md) and [PRODUCT.md](PRODUCT.md), enforced by `.cursor/rules/impeccable-frontend.mdc` and the `.impeccable/` detector.

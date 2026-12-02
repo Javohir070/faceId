@@ -97,14 +97,14 @@ export default function EmployeeDevicesPanel({ employeeId, devices }) {
                     />
                     <span>ta yozuv</span>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
                     <span className="text-sm text-ink-muted">Qidiruv:</span>
                     <Input
                         allowClear
                         placeholder="Nima qidiryapsiz?"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="min-w-[220px]"
+                        className="min-w-0 sm:min-w-[220px]"
                     />
                 </div>
             </div>
@@ -124,7 +124,7 @@ export default function EmployeeDevicesPanel({ employeeId, devices }) {
                                 </th>
                             ) : null}
                             <th className="w-12">№</th>
-                            <th>Nomi</th>
+                            <th className="col-name">Nomi</th>
                         </tr>
                     </thead>
                     <tbody>

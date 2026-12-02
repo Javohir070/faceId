@@ -60,7 +60,7 @@ export default function Index({ schedules, drawer: initialDrawer = null }) {
                     <thead>
                         <tr>
                             <th className="w-16">N#</th>
-                            <th>Nomi</th>
+                            <th className="col-name">Nomi</th>
                             <th>Bo&apos;lim</th>
                             <th>Kirish vaqti</th>
                             <th>Chiqish vaqti</th>

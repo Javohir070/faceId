@@ -127,17 +127,17 @@
     }
 
     .data-table th {
-        @apply whitespace-nowrap border-b border-line px-6 py-4 text-sm font-semibold text-ink-subtle;
+        @apply whitespace-nowrap border-b border-line px-3 py-3 text-sm font-semibold text-ink-subtle sm:px-6 sm:py-4;
     }
 
     .data-table th:first-child,
     .data-table td:first-child {
-        @apply pl-6 sm:pl-7;
+        @apply pl-4 sm:pl-7;
     }
 
     .data-table th:last-child,
     .data-table td:last-child {
-        @apply pr-6 sm:pr-7;
+        @apply pr-4 sm:pr-7;
     }
 
     .data-table tbody {
@@ -145,7 +145,21 @@
     }
 
     .data-table td {
-        @apply border-b border-line px-6 py-5 align-middle text-ink;
+        @apply border-b border-line px-3 py-3.5 align-middle text-ink sm:px-6 sm:py-5;
+    }
+
+    /* Nomi ikki qatorga tushgan tugma matni ham chapdan boshlanadi (tugmada odatda markazda). */
+    .data-table td > button {
+        text-align: inherit;
+    }
+
+    /* Ism va nom ustuni: tor ekranda har so‘zi alohida qatorga tushib ketmasin. */
+    .data-table .col-name {
+        @apply min-w-[10rem];
+    }
+
+    .data-table .col-text {
+        @apply min-w-[7.5rem] xl:min-w-0;
     }
 
     .data-table tbody tr:last-child td {
@@ -158,7 +172,7 @@
 
     .devices-table th,
     .devices-table td {
-        @apply px-4 py-3.5;
+        @apply px-3 py-3 sm:px-4 sm:py-3.5;
     }
 
     .devices-table th:first-child,
@@ -196,7 +210,12 @@
     }
 
     .table-footer {
-        @apply flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface px-6 py-4 sm:px-7;
+        @apply flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface px-4 py-4 sm:px-7;
+    }
+
+    /* Bitta sahifalik ro‘yxatda bo‘sh chiziq qolmasin. */
+    .table-footer:empty {
+        @apply hidden;
     }
 
     .table-footer .ant-pagination-item-active {

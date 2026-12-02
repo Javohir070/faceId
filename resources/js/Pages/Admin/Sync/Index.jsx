@@ -114,7 +114,7 @@ function PanelTable({
                                 />
                             </th>
                             {columns.map((column) => (
-                                <th key={column.key}>{column.label}</th>
+                                <th key={column.key} className={column.key === 'name' ? 'col-name' : undefined}>{column.label}</th>
                             ))}
                         </tr>
                     </thead>
@@ -478,7 +478,7 @@ export default function Index({ devices = [], employees = [], categories = [], d
                 onClose={() => setExtendOpen(false)}
             />
 
-            <div className="grid items-start gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
                 <PanelTable
                     title="Qurilmalar"
                     subtitle="Qayerga yuboriladi"
@@ -497,7 +497,7 @@ export default function Index({ devices = [], employees = [], categories = [], d
                             /
                             {filteredDevices.length}
                             {' '}
-                            online
+                            onlayn
                         </StatusTag>
                     )}
                     columns={[

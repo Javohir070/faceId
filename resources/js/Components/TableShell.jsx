@@ -13,14 +13,14 @@ export default function TableShell({
     const hasFooter = Boolean(footer);
 
     return (
-        <div className="table-shell" style={{ padding: '20px 24px' }}>
+        <div className="table-shell sm:px-6 sm:py-5">
             {empty ? (
                 emptyState || (
                     <EmptyState resource={resource} createHref={createHref} onCreate={onCreate} createLabel={createLabel} />
                 )
             ) : (
                 <>
-                    <div className="overflow-x-auto" style={{ borderRadius: '12px' }}>{children}</div>
+                    <div className="overflow-x-auto sm:rounded-xl">{children}</div>
                     {hasFooter ? <div className="table-footer">{footer}</div> : null}
                 </>
             )}

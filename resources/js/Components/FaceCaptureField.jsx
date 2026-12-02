@@ -107,7 +107,7 @@ export default function FaceCaptureField({
                             <CameraOutlined className="text-3xl" />
                         </span>
                         <div>
-                            <p className="text-sm font-extrabold uppercase tracking-wider text-ink-muted">NO IMAGE</p>
+                            <p className="text-sm font-extrabold uppercase tracking-wider text-ink-muted">Rasm yo‘q</p>
                             <p className="mt-1 text-xs font-medium">Hali rasm tanlanmagan</p>
                         </div>
                     </div>

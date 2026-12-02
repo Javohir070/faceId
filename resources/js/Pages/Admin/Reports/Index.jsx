@@ -24,6 +24,9 @@ const typeOptions = [
     { value: 8, label: 'Individual' },
 ];
 
+/** Uzun matnli ustunlar: tor ekranda har so‘zi alohida qatorga tushmasin. */
+const WIDE_COLUMNS = ['employee_name', 'group_name', 'position', 'device_name'];
+
 const defaultDateFrom = () => dayjs().startOf('day').format('YYYY-MM-DD HH:mm:ss');
 const defaultDateTo = () => dayjs().hour(23).minute(59).second(0).format('YYYY-MM-DD HH:mm:ss');
 
@@ -158,7 +161,7 @@ export default function Index({
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                     <Select
                         allowClear
                         showSearch
@@ -305,7 +308,7 @@ export default function Index({
                         <tr>
                             <th className="w-12">№</th>
                             {columns.map((col) => (
-                                <th key={col.key}>{col.label}</th>
+                                <th key={col.key} className={WIDE_COLUMNS.includes(col.key) ? 'col-name' : undefined}>{col.label}</th>
                             ))}
                         </tr>
                     </thead>

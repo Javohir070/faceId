@@ -62,7 +62,7 @@ export default function Index({ users, devices = [] }) {
                             <th className="w-16">N#</th>
                             <th>Foydalanuvchi</th>
                             <th>Elektron pochta</th>
-                            <th>Bo‘lim</th>
+                            <th className="col-name">Bo‘lim</th>
                             <th>Rollar</th>
                             <th>Qurilmalar</th>
                             <th className="text-right">Amallar</th>

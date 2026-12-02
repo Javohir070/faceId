@@ -93,7 +93,7 @@ export default function AttendanceGrid({ days, rows, departmentCounts = {}, canO
             <table className="w-full border-separate border-spacing-x-1 border-spacing-y-1 text-sm">
                 <thead>
                     <tr>
-                        <th className="sticky left-0 z-10 min-w-[200px] bg-surface pb-2 pl-2 text-left font-semibold text-ink-muted">
+                        <th className="sticky left-0 z-10 min-w-[112px] bg-surface pb-2 pl-2 sm:min-w-[200px] text-left font-semibold text-ink-muted">
                             Xodim
                         </th>
                         {days.map((day) => (
@@ -120,7 +120,7 @@ export default function AttendanceGrid({ days, rows, departmentCounts = {}, canO
                                     <td colSpan={days.length + 2} className="rounded-lg bg-surface-muted p-0">
                                         <button
                                             type="button"
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left font-bold text-ink"
+                                            className="sticky left-0 flex w-max items-center gap-2 px-3 py-2 text-left font-bold text-ink sm:w-full"
                                             aria-expanded={!isCollapsed}
                                             onClick={() => setCollapsed((prev) => ({ ...prev, [department.id]: !prev[department.id] }))}
                                         >
@@ -141,14 +141,14 @@ export default function AttendanceGrid({ days, rows, departmentCounts = {}, canO
                                                 <Link
                                                     href={route('admin.employees.show', row.id)}
                                                     title={`${row.name} — profilni ochish`}
-                                                    className="block max-w-[220px] truncate font-bold text-ink transition-colors duration-200 hover:text-brand-600 hover:underline"
+                                                    className="line-clamp-2 max-w-[112px] font-bold leading-tight sm:block sm:max-w-[220px] sm:truncate sm:leading-normal text-ink transition-colors duration-200 hover:text-brand-600 hover:underline"
                                                 >
                                                     {row.name}
                                                 </Link>
                                             ) : (
-                                                <div className="max-w-[220px] truncate font-bold text-ink">{row.name}</div>
+                                                <div className="line-clamp-2 max-w-[112px] font-bold leading-tight text-ink sm:block sm:max-w-[220px] sm:truncate sm:leading-normal">{row.name}</div>
                                             )}
-                                            <div className="max-w-[220px] truncate text-xs text-ink-muted">{row.position || '—'}</div>
+                                            <div className="max-w-[112px] truncate text-xs sm:max-w-[220px] text-ink-muted">{row.position || '—'}</div>
                                         </td>
                                         {row.cells.map((cell, index) => (
                                             <td key={cell.date} className="p-0">

@@ -26,7 +26,7 @@ export default function Edit({ user }) {
         <AdminLayout title="Profil">
             <PageHeader title="Profil sozlamalari" subtitle="Shaxsiy ma’lumotlaringiz va hisob xavfsizligini boshqaring." />
 
-            <div className="grid items-start gap-5 xl:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();

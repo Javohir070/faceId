@@ -221,7 +221,7 @@ export default function Pull({ devices = [], categories = [] }) {
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <Select
                         allowClear
                         placeholder="Kategoriya"
@@ -276,7 +276,7 @@ export default function Pull({ devices = [], categories = [] }) {
                                 <th className="w-12">№</th>
                                 <th>Holat</th>
                                 <th>IP</th>
-                                <th>Nomi</th>
+                                <th className="col-name">Nomi</th>
                                 <th>Tur</th>
                             </tr>
                         </thead>

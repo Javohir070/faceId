@@ -99,7 +99,7 @@ export default function Index({ board, filters = {}, departments = [], departmen
             </div>
 
             {visible.length > 0 ? (
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {visible.map(({ unit, employees }) => (
                         <UnitCard
                             key={unit.key}

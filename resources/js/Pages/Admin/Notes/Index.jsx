@@ -65,7 +65,7 @@ export default function Index({
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     <Input
                         allowClear
                         placeholder="Izoh yoki xodim bo‘yicha qidiruv"
@@ -134,10 +134,10 @@ export default function Index({
                     <thead>
                         <tr>
                             <th className="w-16">N#</th>
-                            <th>Xodim</th>
+                            <th className="col-name">Xodim</th>
                             <th>Tur</th>
                             <th>Sana</th>
-                            <th>Izoh</th>
+                            <th className="col-name">Izoh</th>
                             <th className="text-right">Amallar</th>
                         </tr>
                     </thead>
