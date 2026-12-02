@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Jobs\Hikvision\RemoveHikvisionUsersJob;
 use App\Models\Department;
 use App\Models\Device;
+use App\Models\DeviceRemoval;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\Hikvision\HikvisionUserService;
@@ -155,11 +155,11 @@ class DeviceUserAccessTest extends TestCase
             ->delete(route('admin.employees.destroy', $employee))
             ->assertRedirect(route('admin.employees.index'));
 
-        Queue::assertPushed(RemoveHikvisionUsersJob::class, function (RemoveHikvisionUsersJob $job) use ($mine, $hidden): bool {
-            $deviceIds = $job->deviceIds;
-            sort($deviceIds);
-
-            return $deviceIds === collect([$mine->id, $hidden->id])->sort()->values()->all();
-        });
+        // Terminallar oflayn: ish ikkalasi uchun ham yozib qo‘yiladi.
+        Queue::assertNothingPushed();
+        $this->assertEqualsCanonicalizing(
+            [$mine->id, $hidden->id],
+            DeviceRemoval::query()->where('employee_card', $employee->card)->pluck('device_id')->all(),
+        );
     }
 }

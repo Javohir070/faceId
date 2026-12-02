@@ -70,7 +70,7 @@ export default function Index({
     const deleteSelected = () => {
         modal.confirm({
             title: 'Tanlangan xodimlarni o‘chirish',
-            content: `${selectedIds.length} ta xodim o‘chiriladi. Ular yozilgan Face ID qurilmalardan ham navbat orqali olib tashlanadi. Bu amalni qaytarib bo‘lmaydi.`,
+            content: `${selectedIds.length} ta xodim o‘chiriladi. Ular yozilgan Face ID qurilmalardan ham olib tashlanadi. Bu amalni qaytarib bo‘lmaydi.`,
             okText: 'Ha, o‘chirish',
             cancelText: 'Bekor qilish',
             okButtonProps: { danger: true },

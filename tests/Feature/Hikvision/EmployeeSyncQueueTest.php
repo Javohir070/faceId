@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Hikvision;
 
-use App\Jobs\Hikvision\RemoveHikvisionUsersJob;
 use App\Jobs\Hikvision\SyncEmployeeJob;
 use App\Jobs\Hikvision\TransferEmployeesJob;
 use App\Models\Category;
@@ -174,11 +173,8 @@ class EmployeeSyncQueueTest extends TestCase
 
         $this->assertDatabaseMissing('employees', ['id' => $employee->id]);
 
-        Queue::assertPushed(RemoveHikvisionUsersJob::class, function (RemoveHikvisionUsersJob $job) use ($device): bool {
-            return $job->employeeCard === '55667788'
-                && $job->deviceIds === [$device->id]
-                && $job->employeeId === null;
-        });
+        Queue::assertNothingPushed();
+        $this->assertDatabaseHas('device_removals', ['device_id' => $device->id, 'employee_card' => '55667788']);
     }
 
     public function test_device_sync_only_pushes_linked_employees(): void

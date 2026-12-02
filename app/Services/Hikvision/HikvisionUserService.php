@@ -489,6 +489,49 @@ class HikvisionUserService
         return $deleted;
     }
 
+    /**
+     * Odam terminalda bormi (faqat o‘qiydi). Aniq "topilmadi" javobidagina false; tushunarsiz javobda null.
+     */
+    public function userExists(Device $device, string $employeeNo): ?bool
+    {
+        $response = $this->client->request(
+            $device,
+            'POST',
+            '/ISAPI/AccessControl/UserInfo/Search',
+            ['format' => 'json'],
+            [
+                'UserInfoSearchCond' => [
+                    'searchID' => 'biocontrol-user-'.$device->id.'-'.$employeeNo,
+                    'searchResultPosition' => 0,
+                    'maxResults' => 1,
+                    'EmployeeNoList' => [
+                        ['employeeNo' => $employeeNo],
+                    ],
+                ],
+            ],
+        );
+
+        // Parol noto‘g‘ri — terminal rad etgani emas: chaqiruvchi buni ulanish xatosi kabi ko‘radi.
+        if ($response->unauthorized()) {
+            throw new \RuntimeException('Terminal login yoki paroli noto‘g‘ri', 401);
+        }
+
+        if ($response->failed()) {
+            return null;
+        }
+
+        if (data_get($response->json(), 'UserInfoSearch.responseStatusStrg') === 'NO MATCH') {
+            return false;
+        }
+
+        // Ba’zi modellar EmployeeNoList ni e’tiborsiz qoldirib, birinchi odamni qaytarishi mumkin.
+        $items = $this->normalizeUserInfoList(data_get($response->json(), 'UserInfoSearch.UserInfo', []));
+
+        return collect($items)->contains(fn (array $item): bool => (string) data_get($item, 'employeeNo') === $employeeNo)
+            ? true
+            : null;
+    }
+
     public function syncFace(Device $device, Employee $employee): bool
     {
         $face = $employee->face?->face;

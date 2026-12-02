@@ -416,8 +416,67 @@ function DeviceQuickActions({ device }) {
     );
 }
 
-export default function Show({ device }) {
-    useInertiaPoll(['device'], 10000);
+/** Tizimdan o‘chirilgan, lekin hali shu terminaldan olinmagan xodimlar. */
+function PendingRemovalsPanel({ rows }) {
+    return (
+        <div className="rounded-xl border border-line bg-surface shadow-ambient">
+            <div className="border-b border-line px-4 py-3">
+                <h2 className="text-base font-extrabold text-ink">
+                    O‘chirilishi kutilmoqda
+                    <span className="ml-2 text-sm font-semibold text-ink-muted">
+                        (
+                        {rows.length}
+                        )
+                    </span>
+                </h2>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                    Bu xodimlar tizimdan o‘chirilgan, lekin terminaldan hali olinmagan — eshikdan o‘tishi mumkin. Tizim
+                    o‘zi qayta urinadi.
+                </p>
+            </div>
+            <div className="overflow-x-auto">
+                <table className="data-table min-w-full">
+                    <thead>
+                        <tr>
+                            <th className="w-12">№</th>
+                            <th>F.I.Sh.</th>
+                            <th>O‘chirilgan vaqt</th>
+                            <th>Holat</th>
+                            <th>Oxirgi xato</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((row, index) => (
+                            <tr key={row.id}>
+                                <td className="font-medium text-ink-subtle">{index + 1}</td>
+                                <td className="font-medium">{row.name}</td>
+                                <td className="whitespace-nowrap tabular-nums">{row.created_at || '—'}</td>
+                                <td>
+                                    {row.readded ? (
+                                        <StatusTag
+                                            tone="neutral"
+                                            title="Xodim tizimga qayta qo‘shilgan, shuning uchun terminaldan o‘chirilmaydi. Sinxronlansa, bu yozuv yo‘qoladi."
+                                        >
+                                            Qayta qo‘shilgan
+                                        </StatusTag>
+                                    ) : (
+                                        <StatusTag tone={row.rejected ? 'danger' : 'warning'}>
+                                            {row.rejected ? 'Terminal rad etyapti' : 'Kutilmoqda'}
+                                        </StatusTag>
+                                    )}
+                                </td>
+                                <td className="text-sm text-ink-muted">{row.last_error || '—'}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+export default function Show({ device, pendingRemovals = [] }) {
+    useInertiaPoll(['device', 'pendingRemovals'], 10000);
 
     const online = Boolean(device.is_connected);
 
@@ -548,6 +607,8 @@ export default function Show({ device }) {
                         </div>
                     </div>
                 </div>
+
+                {pendingRemovals.length > 0 ? <PendingRemovalsPanel rows={pendingRemovals} /> : null}
 
                 <DeviceEmployeesPanel deviceId={device.id} employees={device.employees ?? []} />
             </ShowPage>

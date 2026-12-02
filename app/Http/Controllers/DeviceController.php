@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateDeviceRequest;
 use App\Http\Resources\DeviceResource;
 use App\Models\Device;
 use App\Services\DeviceService;
+use App\Services\Hikvision\DeviceRemovalService;
 use App\Services\Hikvision\HikvisionDeviceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class DeviceController extends Controller
     public function __construct(
         private readonly DeviceService $deviceService,
         private readonly HikvisionDeviceService $hikvisionDeviceService,
+        private readonly DeviceRemovalService $deviceRemovals,
     ) {}
 
     public function index(Request $request): Response
@@ -78,6 +80,7 @@ class DeviceController extends Controller
 
         return Inertia::render('Admin/Devices/Show', [
             'device' => DeviceResource::make($device)->toArray($request),
+            'pendingRemovals' => $this->deviceRemovals->pendingFor($device, $request->user()),
         ]);
     }
 

@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\Face;
 use App\Models\Group;
 use App\Services\Employees\EmployeeName;
+use App\Services\Hikvision\DeviceRemovalService;
 use App\Services\Hikvision\EmployeeSyncService;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -24,6 +25,7 @@ class EmployeeService
         private readonly DepartmentRepositoryInterface $departmentRepository,
         private readonly ScheduleRepositoryInterface $scheduleRepository,
         private readonly EmployeeSyncService $employeeSyncService,
+        private readonly DeviceRemovalService $deviceRemovals,
     ) {}
 
     /**
@@ -96,29 +98,49 @@ class EmployeeService
         });
     }
 
-    public function delete(Employee $employee): void
+    /**
+     * Xodimni o‘chiradi va shu so‘rovning o‘zida u yozilgan terminallardan olib tashlaydi. Terminal javob bermasa,
+     * xodim baribir o‘chadi: ish yozib qo‘yilgan, `devices:process-removals` har daqiqa takrorlaydi.
+     *
+     * @return array{removed:int, pending:list<int>} pending — hali olib tashlanmagan terminal id’lari
+     */
+    public function delete(Employee $employee): array
     {
-        DB::transaction(function () use ($employee): void {
-            // Faqat allaqachon sync qilingan qurilmalardan olib tashlash.
-            $this->employeeSyncService->queueRemoveEmployee($employee);
-            $this->employeeRepository->delete($employee);
-        });
+        return $this->deviceRemovals->process($this->deleteAndRecordRemovals($employee));
     }
 
     /**
-     * Tanlangan xodimlarni bittalab o‘chiradi — har biri sinxronlangan qurilmalaridan navbat orqali olib tashlanadi.
+     * Tanlangan xodimlarni o‘chiradi; terminallarga 20 soniya ichida ulgurilmagani keyingi daqiqalarda olib tashlanadi.
      *
      * @param  list<int>  $employeeIds
+     * @return array{deleted:int, removed:int, pending:list<int>}
      */
-    public function deleteMany(array $employeeIds): int
+    public function deleteMany(array $employeeIds): array
     {
+        $startedAt = now();
         $employees = $this->employeeRepository->findMany($employeeIds);
+        $removalIds = [];
 
         foreach ($employees as $employee) {
-            $this->delete($employee);
+            $removalIds = [...$removalIds, ...$this->deleteAndRecordRemovals($employee)];
         }
 
-        return $employees->count();
+        return ['deleted' => $employees->count(), ...$this->deviceRemovals->process($removalIds, $startedAt)];
+    }
+
+    /**
+     * Terminal ishi xodim bilan bitta tranzaksiyada yoziladi: server shu joyda to‘xtasa ham xodim terminalda unutilmaydi.
+     *
+     * @return list<int>
+     */
+    private function deleteAndRecordRemovals(Employee $employee): array
+    {
+        return DB::transaction(function () use ($employee): array {
+            $removalIds = $this->deviceRemovals->record($employee);
+            $this->employeeRepository->delete($employee);
+
+            return $removalIds;
+        });
     }
 
     /**

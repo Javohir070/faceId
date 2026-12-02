@@ -20,6 +20,12 @@ Schedule::command('devices:pull-events')
     ->withoutOverlapping()
     ->runInBackground();
 
+// O‘chirilgan xodimni o‘sha payt javob bermagan terminaldan olib tashlash. Queue worker kerak emas.
+Schedule::command('devices:process-removals')
+    ->everyMinute()
+    ->withoutOverlapping(10)
+    ->runInBackground();
+
 // Kechagi kun to‘liq tugagach (tungi smena ham): qurilma va tizimdagi kirish-chiqishlar solishtiriladi.
 Schedule::command('devices:reconcile-events')
     ->dailyAt('01:00')

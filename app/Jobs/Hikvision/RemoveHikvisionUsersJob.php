@@ -44,6 +44,11 @@ class RemoveHikvisionUsersJob implements ShouldQueue
             return;
         }
 
+        // Navbatda uzoq turib qolgan ish: shu JSHSHIR bilan xodim qayta qo‘shilgan bo‘lsa, unga tegilmaydi.
+        if (Employee::query()->withoutGlobalScopes()->where('card', $this->employeeCard)->exists()) {
+            return;
+        }
+
         $employeeSyncService->removeCardFromDevices($this->employeeCard, $this->deviceIds);
     }
 }

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\NoteType;
-use App\Jobs\Hikvision\RemoveHikvisionUsersJob;
 use App\Models\Category;
 use App\Models\Department;
 use App\Models\Device;
@@ -68,7 +67,7 @@ class EmployeeProfileTest extends TestCase
         ]);
     }
 
-    public function test_bulk_destroy_deletes_selected_employees_and_queues_device_removal(): void
+    public function test_bulk_destroy_deletes_selected_employees_and_records_device_removal(): void
     {
         Queue::fake();
         $admin = $this->admin();
@@ -79,12 +78,14 @@ class EmployeeProfileTest extends TestCase
             ->from(route('admin.employees.index'))
             ->post(route('admin.employees.bulk-destroy'), ['employee_ids' => [$synced->id, $plain->id]])
             ->assertRedirect(route('admin.employees.index'))
-            ->assertSessionHas('success', '2 ta xodim o‘chirildi. Qurilmalardan olib tashlash navbatga qo‘yildi.');
+            ->assertSessionHas('success', '2 ta xodim o‘chirildi. 1 tasi hali olib tashlanmadi, tizim o‘zi qayta urinadi: Kirish.');
 
         $this->assertDatabaseMissing('employees', ['id' => $synced->id]);
         $this->assertDatabaseMissing('employees', ['id' => $plain->id]);
         $this->assertDatabaseHas('employees', ['id' => $kept->id]);
-        Queue::assertPushed(RemoveHikvisionUsersJob::class, 1);
+        Queue::assertNothingPushed();
+        $this->assertDatabaseHas('device_removals', ['employee_card' => $synced->card]);
+        $this->assertDatabaseCount('device_removals', 1);
     }
 
     public function test_bulk_destroy_rejects_employees_from_another_department(): void

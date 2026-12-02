@@ -210,11 +210,31 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee): RedirectResponse
     {
-        $this->employeeService->delete($employee);
+        $result = $this->employeeService->delete($employee);
 
         return redirect()
             ->route('admin.employees.index')
-            ->with('success', 'Xodim o‘chirildi. Qurilmalardan olib tashlash navbatga qo‘yildi.');
+            ->with('success', implode(' ', array_filter([
+                'Xodim o‘chirildi.',
+                $result['removed'] > 0 ? $result['removed'].' ta terminaldan olib tashlandi.' : null,
+                $this->pendingRemovalsText($result['pending'], '%d tasidan hali olib tashlanmadi'),
+            ])));
+    }
+
+    /**
+     * Foydalanuvchiga ko‘rinmaydigan terminalning nomi aytilmaydi, faqat soni (AssignedDevicesScope).
+     *
+     * @param  list<int>  $deviceIds
+     */
+    private function pendingRemovalsText(array $deviceIds, string $text): ?string
+    {
+        if ($deviceIds === []) {
+            return null;
+        }
+
+        $names = Device::query()->whereIn('id', $deviceIds)->orderBy('id')->pluck('name')->implode(', ');
+
+        return sprintf($text, count($deviceIds)).', tizim o‘zi qayta urinadi'.($names !== '' ? ': '.$names : '').'.';
     }
 
     public function bulkExtend(BulkExtendEmployeesRequest $request): RedirectResponse
@@ -233,11 +253,15 @@ class EmployeeController extends Controller
 
     public function bulkDestroy(BulkDestroyEmployeesRequest $request): RedirectResponse
     {
-        $deleted = $this->employeeService->deleteMany($request->validated('employee_ids'));
+        $result = $this->employeeService->deleteMany($request->validated('employee_ids'));
 
         return redirect()
             ->back(fallback: route('admin.employees.index'))
-            ->with('success', $deleted.' ta xodim o‘chirildi. Qurilmalardan olib tashlash navbatga qo‘yildi.');
+            ->with('success', implode(' ', array_filter([
+                $result['deleted'].' ta xodim o‘chirildi.',
+                $result['removed'] > 0 ? 'Terminallardan '.$result['removed'].' ta yozuv olib tashlandi.' : null,
+                $this->pendingRemovalsText($result['pending'], '%d tasi hali olib tashlanmadi'),
+            ])));
     }
 
     /**

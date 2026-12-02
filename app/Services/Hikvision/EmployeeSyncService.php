@@ -11,14 +11,21 @@ use App\Jobs\Hikvision\TransferEmployeesJob;
 use App\Models\Device;
 use App\Models\Employee;
 use App\Models\Scopes\AssignedDevicesScope;
+use Carbon\CarbonInterface;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class EmployeeSyncService
 {
+    /** Shu odam ayni paytda terminaldan o‘chirilayotgan bo‘lsa, tugashini shuncha soniya kutadi. */
+    private const PUSH_WAIT_SECONDS = 30;
+
     public function __construct(
         private readonly HikvisionUserService $userService,
+        private readonly DeviceRemovalService $removals,
     ) {}
 
     /**
@@ -105,21 +112,6 @@ class EmployeeSyncService
         }
 
         return ['success' => $success, 'failed' => $failed];
-    }
-
-    public function queueRemoveEmployee(Employee $employee, ?Device $device = null): void
-    {
-        // Xodim o‘chirilsa u yozilgan barcha qurilmalardan olinadi — o‘chirgan foydalanuvchiga ko‘rinmaydiganlaridan ham.
-        $deviceIds = $device !== null
-            ? [$device->id]
-            : $employee->devices()->withoutGlobalScopes()->pluck('devices.id')->all();
-
-        if ($deviceIds === []) {
-            return;
-        }
-
-        // Xodim DB dan o‘chirilgach ham ishlashi uchun faqat card + device ids.
-        RemoveHikvisionUsersJob::dispatch($employee->card, $deviceIds);
     }
 
     public function queueRemoveFace(Employee $employee, ?Device $device = null): void
@@ -530,41 +522,82 @@ class EmployeeSyncService
         }
 
         try {
-            $synced = $this->userService->addOrUpdateUser($device, $employee);
-
-            $employee->devices()->syncWithoutDetaching([
-                $device->id => [
-                    'synced_at' => $synced ? now() : null,
-                    'sync_error' => $synced ? null : 'ISAPI javob bermadi',
-                ],
-            ]);
-
-            if (! $synced) {
-                Log::error('Hikvision: xodim sync xatoligi', [
-                    'device_id' => $device->id,
-                    'employee_id' => $employee->id,
-                ]);
-            }
-
-            return $synced;
-        } catch (\Throwable $exception) {
-            $message = $this->failureMessage($exception);
-
-            $employee->devices()->syncWithoutDetaching([
-                $device->id => [
-                    'synced_at' => null,
-                    'sync_error' => $message,
-                ],
-            ]);
-
-            Log::error('Hikvision: xodim sync xatoligi', [
-                'device_id' => $device->id,
-                'employee_id' => $employee->id,
-                'message' => $message,
-            ]);
+            return $this->removals->lock($device, (string) $employee->card)
+                ->block(self::PUSH_WAIT_SECONDS, fn (): bool => $this->pushLocked($employee, $device));
+        } catch (LockTimeoutException) {
+            $this->saveLink($employee, $device, null, 'Terminal band, birozdan keyin qayta urinib ko‘ring');
 
             return false;
         }
+    }
+
+    /**
+     * Xodim yuborish davomida (boshqa so‘rovda) o‘chirilishi mumkin: u terminalda unutilib qolmasin.
+     */
+    private function pushLocked(Employee $employee, Device $device): bool
+    {
+        if (! $this->stillExists($employee)) {
+            return false;
+        }
+
+        // Shu JSHSHIR oldin o‘chirilib, terminaldan olinishi kutilayotgan bo‘lsa: endi u yana kerak.
+        $this->removals->cancel($device, (string) $employee->card);
+
+        $error = null;
+
+        try {
+            if (! $this->userService->addOrUpdateUser($device, $employee)) {
+                $error = 'ISAPI javob bermadi';
+            }
+        } catch (\Throwable $exception) {
+            $error = $this->failureMessage($exception);
+        }
+
+        if ($error !== null) {
+            Log::error('Hikvision: xodim sync xatoligi', [
+                'device_id' => $device->id,
+                'employee_id' => $employee->id,
+                'message' => $error,
+            ]);
+        }
+
+        if (! $this->saveLink($employee, $device, $error === null ? now() : null, $error)) {
+            $this->removals->recordFor($employee, [$device->id]);
+
+            return false;
+        }
+
+        return $error === null;
+    }
+
+    private function stillExists(Employee $employee): bool
+    {
+        return Employee::query()->withoutGlobalScopes()->whereKey($employee->id)->exists();
+    }
+
+    /**
+     * @return bool false — xodim shu orada tizimdan o‘chirilgan, bog‘lanish yozilmadi
+     */
+    private function saveLink(Employee $employee, Device $device, ?CarbonInterface $syncedAt, ?string $error): bool
+    {
+        if (! $this->stillExists($employee)) {
+            return false;
+        }
+
+        try {
+            $employee->devices()->syncWithoutDetaching([
+                $device->id => ['synced_at' => $syncedAt, 'sync_error' => $error],
+            ]);
+        } catch (QueryException $exception) {
+            // Tekshiruvdan keyin o‘chirilgan: tashqi kalit xatosi.
+            if ($this->stillExists($employee)) {
+                throw $exception;
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -594,12 +627,7 @@ class EmployeeSyncService
 
     private function markSkippedNoFace(Employee $employee, Device $device): void
     {
-        $employee->devices()->syncWithoutDetaching([
-            $device->id => [
-                'synced_at' => null,
-                'sync_error' => 'Yuz rasmi yo‘q — sinxronlanmadi',
-            ],
-        ]);
+        $this->saveLink($employee, $device, null, 'Yuz rasmi yo‘q — sinxronlanmadi');
 
         Log::info('Hikvision: yuzsiz xodim sinxronlanmadi', [
             'device_id' => $device->id,

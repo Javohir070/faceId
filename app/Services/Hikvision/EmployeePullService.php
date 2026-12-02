@@ -26,6 +26,7 @@ class EmployeePullService
 
     public function __construct(
         private readonly HikvisionUserService $userService,
+        private readonly DeviceRemovalService $removals,
     ) {}
 
     /**
@@ -176,7 +177,8 @@ class EmployeePullService
     {
         $employeeNo = trim((string) ($user['employeeNo'] ?? ''));
 
-        if ($employeeNo === '') {
+        // Tizimdan o‘chirilgan xodim terminaldan qaytib tizimga tushmasin.
+        if ($employeeNo === '' || $this->removals->blocksPull($device, $employeeNo)) {
             $counts['skipped']++;
 
             return;
