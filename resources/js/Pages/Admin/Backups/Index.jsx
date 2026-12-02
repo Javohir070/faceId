@@ -26,7 +26,7 @@ export default function Index({ backups, unreadable, keep }) {
                     type="warning"
                     showIcon
                     className="!mb-5"
-                    message="Zaxira papkasini o‘qib bo‘lmadi"
+                    title="Zaxira papkasini o‘qib bo‘lmadi"
                     description="Serverda .env ga DB_BACKUP_GROUP (masalan www-data) yozing va php artisan db:backup ni ishga tushiring."
                 />
             ) : null}

@@ -10,7 +10,6 @@ use App\Models\Face;
 use App\Models\Group;
 use App\Services\Employees\EmployeeName;
 use App\Services\Hikvision\DeviceRemovalService;
-use App\Services\Hikvision\EmployeeSyncService;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +23,6 @@ class EmployeeService
         private readonly EmployeeRepositoryInterface $employeeRepository,
         private readonly DepartmentRepositoryInterface $departmentRepository,
         private readonly ScheduleRepositoryInterface $scheduleRepository,
-        private readonly EmployeeSyncService $employeeSyncService,
         private readonly DeviceRemovalService $deviceRemovals,
     ) {}
 
@@ -80,7 +78,20 @@ class EmployeeService
 
     public function update(Employee $employee, array $data): Employee
     {
-        return DB::transaction(function () use ($employee, $data): Employee {
+        return $this->updateAndReport($employee, $data)['employee'];
+    }
+
+    /**
+     * Yuz olib tashlansa, u shu so‘rovning o‘zida terminallardan ham olinadi; ulgurmagani har daqiqa takrorlanadi.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{employee: Employee, removed:int, pending:list<int>} removed, pending — yuz olingan / olinmagan terminallar
+     */
+    public function updateAndReport(Employee $employee, array $data): array
+    {
+        $removalIds = [];
+
+        $employee = DB::transaction(function () use ($employee, $data, &$removalIds): Employee {
             $faceFile = $data['face'] ?? null;
             $removeFace = (bool) ($data['remove_face'] ?? false);
             unset($data['face'], $data['remove_face']);
@@ -88,7 +99,7 @@ class EmployeeService
             $employee = $this->employeeRepository->update($employee, $this->withFullName($data));
 
             if ($removeFace) {
-                $this->employeeSyncService->queueRemoveFace($employee);
+                $removalIds = $this->deviceRemovals->recordFace($employee);
                 $employee->face()?->delete();
             } elseif ($faceFile instanceof UploadedFile) {
                 $this->syncFace($employee, $faceFile);
@@ -96,6 +107,8 @@ class EmployeeService
 
             return $employee->load('face');
         });
+
+        return ['employee' => $employee, ...$this->deviceRemovals->process($removalIds)];
     }
 
     /**

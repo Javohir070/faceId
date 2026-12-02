@@ -3,12 +3,12 @@
 namespace App\Services\Hikvision;
 
 use App\Jobs\Hikvision\ClearDeviceUsersJob;
-use App\Jobs\Hikvision\RemoveHikvisionFacesJob;
 use App\Jobs\Hikvision\RemoveHikvisionUsersJob;
 use App\Jobs\Hikvision\SyncDeviceEmployeesJob;
 use App\Jobs\Hikvision\SyncEmployeeJob;
 use App\Jobs\Hikvision\TransferEmployeesJob;
 use App\Models\Device;
+use App\Models\DeviceRemoval;
 use App\Models\Employee;
 use App\Models\Scopes\AssignedDevicesScope;
 use Carbon\CarbonInterface;
@@ -112,20 +112,6 @@ class EmployeeSyncService
         }
 
         return ['success' => $success, 'failed' => $failed];
-    }
-
-    public function queueRemoveFace(Employee $employee, ?Device $device = null): void
-    {
-        // Yuz rasmi o‘chirilsa u barcha sinxronlangan qurilmalardan olinadi (ko‘rinmaydiganlaridan ham).
-        $deviceIds = $device !== null
-            ? [$device->id]
-            : $employee->devices()->withoutGlobalScopes()->pluck('devices.id')->all();
-
-        if ($deviceIds === []) {
-            return;
-        }
-
-        RemoveHikvisionFacesJob::dispatch($employee->card, $deviceIds);
     }
 
     public function queueClearDeviceUsers(Device $device): void
@@ -540,6 +526,15 @@ class EmployeeSyncService
             return false;
         }
 
+        // Ro‘yxat o‘qilgandan keyin yuz olib tashlangan yoki almashgan bo‘lishi mumkin: eskisi yozilmaydi.
+        $employee->load('face');
+
+        if (! $this->hasUsableFace($employee)) {
+            $this->markSkippedNoFace($employee, $device);
+
+            return false;
+        }
+
         // Shu JSHSHIR oldin o‘chirilib, terminaldan olinishi kutilayotgan bo‘lsa: endi u yana kerak.
         $this->removals->cancel($device, (string) $employee->card);
 
@@ -565,6 +560,11 @@ class EmployeeSyncService
             $this->removals->recordFor($employee, [$device->id]);
 
             return false;
+        }
+
+        // Yuborish davomida yuz tizimdan olib tashlangan: terminalga yozilgani ham olinadi.
+        if (! $employee->face()->exists()) {
+            $this->removals->recordFor($employee, [$device->id], DeviceRemoval::KIND_FACE);
         }
 
         return $error === null;

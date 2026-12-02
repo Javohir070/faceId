@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Tizimdan o‘chirilgan xodimni terminallardan o‘chirish. Ish avval bazaga yoziladi, keyin o‘chirgan so‘rovning o‘zida
+ * Tizimdan o‘chirilgan xodimni (yoki uning yuzini) terminallardan o‘chirish. Ish avval bazaga yoziladi, keyin o‘chirgan so‘rovning o‘zida
  * bajariladi; ulgurmagani va javob bermagani `devices:process-removals` da (har daqiqa) takrorlanadi. Navbat (queue)
  * ishlatilmaydi: serverda worker bo‘lmasa, o‘chirilgan xodim terminalda qolib, eshikdan o‘taverardi.
  */
@@ -57,17 +57,35 @@ class DeviceRemovalService
      */
     public function record(Employee $employee): array
     {
-        return $this->recordFor($employee, $employee->devices()
+        return $this->recordFor($employee, $this->linkedDeviceIds($employee));
+    }
+
+    /**
+     * Xodimning yuzi tizimdan olib tashlandi: u yozilgan terminallardan ham olinadi, xodimning o‘zi qoladi.
+     *
+     * @return list<int>
+     */
+    public function recordFace(Employee $employee): array
+    {
+        return $this->recordFor($employee, $this->linkedDeviceIds($employee), DeviceRemoval::KIND_FACE);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function linkedDeviceIds(Employee $employee): array
+    {
+        return $employee->devices()
             ->withoutGlobalScope(AssignedDevicesScope::class)
             ->pluck('devices.id')
-            ->all());
+            ->all();
     }
 
     /**
      * @param  list<int>  $deviceIds
      * @return list<int>
      */
-    public function recordFor(Employee $employee, array $deviceIds): array
+    public function recordFor(Employee $employee, array $deviceIds, string $kind = DeviceRemoval::KIND_USER): array
     {
         if ($deviceIds === []) {
             return [];
@@ -78,6 +96,7 @@ class DeviceRemovalService
         DeviceRemoval::query()->upsert(
             array_map(fn (int $deviceId): array => [
                 'device_id' => $deviceId,
+                'kind' => $kind,
                 'employee_card' => $card,
                 'employee_name' => (string) $employee->name,
                 'department_id' => $employee->department_id,
@@ -86,11 +105,12 @@ class DeviceRemovalService
                 'last_error' => null,
                 'next_attempt_at' => now()->addMinutes(self::RETRY_MINUTES)->toDateTimeString(),
             ], $deviceIds),
-            ['device_id', 'employee_card'],
+            ['device_id', 'employee_card', 'kind'],
             ['employee_name', 'department_id', 'attempts', 'rejections', 'last_error', 'next_attempt_at'],
         );
 
         return DeviceRemoval::query()
+            ->where('kind', $kind)
             ->where('employee_card', $card)
             ->whereIn('device_id', $deviceIds)
             ->orderBy('id')
@@ -137,10 +157,18 @@ class DeviceRemovalService
         );
     }
 
-    /** Xodim shu terminalga qayta yuborilyapti: eski o‘chirish ishi uni o‘chirib yubormasin. */
+    /** Xodim shu terminalga qayta yuborilyapti: eski ish uni yoki uning yangi yuzini o‘chirib yubormasin. */
     public function cancel(Device $device, string $card): void
     {
-        DeviceRemoval::query()->where('device_id', $device->id)->where('employee_card', $card)->delete();
+        $this->waiting($device, $card)->delete();
+    }
+
+    /**
+     * @return Builder<DeviceRemoval>
+     */
+    private function waiting(Device $device, string $card): Builder
+    {
+        return DeviceRemoval::query()->where('device_id', $device->id)->where('employee_card', $card);
     }
 
     /**
@@ -149,9 +177,15 @@ class DeviceRemovalService
      */
     public function blocksPull(Device $device, string $card): bool
     {
-        $removal = DeviceRemoval::query()->where('device_id', $device->id)->where('employee_card', $card)->exists();
+        $removal = $this->waiting($device, $card)->where('kind', DeviceRemoval::KIND_USER)->exists();
 
         return ($removal || Cache::has($this->removedKey($device->id, $card))) && ! $this->employeeExists($card);
+    }
+
+    /** Tizimdan olib tashlangan yuz terminaldan qaytib tortilmasin. */
+    public function blocksFacePull(Device $device, string $card): bool
+    {
+        return $this->waiting($device, $card)->where('kind', DeviceRemoval::KIND_FACE)->exists();
     }
 
     /**
@@ -166,7 +200,7 @@ class DeviceRemovalService
     /**
      * Qurilma sahifasi uchun: kimlar hali terminaldan olinmagan. Bo‘limli foydalanuvchi faqat o‘z bo‘limi odamlarini ko‘radi.
      *
-     * @return list<array{id:int, name:string, last_error:?string, rejected:bool, readded:bool, created_at:?string}>
+     * @return list<array{id:int, kind:string, name:string, last_error:?string, rejected:bool, readded:bool, created_at:?string}>
      */
     public function pendingFor(Device $device, User $user): array
     {
@@ -186,10 +220,11 @@ class DeviceRemovalService
         return $removals
             ->map(fn (DeviceRemoval $removal): array => [
                 'id' => $removal->id,
+                'kind' => $removal->kind,
                 'name' => $removal->employee_name,
                 'last_error' => $removal->last_error,
                 'rejected' => $removal->isRejected(),
-                'readded' => $existing->has($removal->employee_card),
+                'readded' => ! $removal->isFace() && $existing->has($removal->employee_card),
                 'created_at' => $removal->created_at?->format('Y-m-d H:i'),
             ])
             ->all();
@@ -246,7 +281,7 @@ class DeviceRemovalService
             // Qulf olinguncha xodim qayta yuborilgan bo‘lsa, yozuv bekor qilingan bo‘ladi.
             $removal = DeviceRemoval::query()->find($id);
 
-            if ($removal === null || $this->employeeExists($card)) {
+            if ($removal === null || (! $removal->isFace() && $this->employeeExists($card))) {
                 return null;
             }
 
@@ -264,8 +299,13 @@ class DeviceRemovalService
                 return 'rejected';
             }
 
-            Cache::put($this->removedKey($device->id, $card), true, now()->addMinutes(self::REMOVED_MEMORY_MINUTES));
-            $removal->delete();
+            if ($removal->isFace()) {
+                $removal->delete();
+            } else {
+                Cache::put($this->removedKey($device->id, $card), true, now()->addMinutes(self::REMOVED_MEMORY_MINUTES));
+                // Odam bilan yuzi ham ketdi: kutilayotgan yuz ishi ham yopiladi.
+                $this->waiting($device, $card)->delete();
+            }
 
             return 'removed';
         } finally {
@@ -296,10 +336,18 @@ class DeviceRemovalService
     }
 
     /**
-     * Terminal rad etsa, odam unda bor-yo‘qligi so‘raladi: allaqachon yo‘q bo‘lsa, ish bajarilgan.
+     * Odam: terminal rad etsa, u terminalda bor-yo‘qligi so‘raladi — allaqachon yo‘q bo‘lsa, ish bajarilgan.
+     * Yuz: o‘chirish manzili haqiqiy terminalda tasdiqlanmagan, shuning uchun “OK” javobidan keyin ham so‘raladi.
      */
     private function removeFromDevice(Device $device, DeviceRemoval $removal): bool
     {
+        if ($removal->isFace()) {
+            $deleted = $this->userService->deleteFace($device, $removal->employee_card);
+            $exists = $this->userService->faceExists($device, $removal->employee_card);
+
+            return $exists === false || ($deleted && $exists !== true);
+        }
+
         return $this->userService->deleteUser($device, $removal->employee_card)
             || $this->userService->userExists($device, $removal->employee_card) === false;
     }
@@ -339,8 +387,12 @@ class DeviceRemovalService
         if ($removal->rejections === DeviceRemoval::REJECTION_LIMIT) {
             // Xabarni boshqa bo‘lim foydalanuvchilari ham oladi, shuning uchun ismsiz.
             $this->notifier->notifyDevice($device, implode("\n", [
-                "⚠️ {$device->name}: o‘chirilgan xodim terminalda qolgan",
-                'Terminal o‘chirishni rad etyapti, xodim eshikdan o‘tishi mumkin. Uni terminalning o‘zidan o‘chiring.',
+                $removal->isFace()
+                    ? "⚠️ {$device->name}: olib tashlangan yuz rasmi terminalda qolgan"
+                    : "⚠️ {$device->name}: o‘chirilgan xodim terminalda qolgan",
+                $removal->isFace()
+                    ? 'Terminal yuzni o‘chirmayapti. Uni terminalning o‘zidan o‘chiring.'
+                    : 'Terminal o‘chirishni rad etyapti, xodim eshikdan o‘tishi mumkin. Uni terminalning o‘zidan o‘chiring.',
                 'Batafsil: Qurilmalar → '.$device->name,
             ]));
         }
@@ -356,7 +408,8 @@ class DeviceRemovalService
         // Shu orada bekor qilingan (o‘chirilgan) yozuv qayta paydo bo‘lmaydi: save() faqat mavjudini yangilaydi.
         $removal->save();
 
-        Log::warning('Hikvision: o‘chirilgan xodim terminaldan olinmadi', [
+        Log::warning('Hikvision: o‘chirilgan xodim yoki yuz terminaldan olinmadi', [
+            'kind' => $removal->kind,
             'device_id' => $removal->device_id,
             'removal_id' => $removal->id,
             'attempts' => $removal->attempts,

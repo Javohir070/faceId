@@ -101,9 +101,9 @@ Bu amallar `EmployeeSyncService` orqali **so‘rovning o‘zida (sinxron)** baja
 
 **Xodimni o‘chirish** (panelda bittalab yoki ommaviy) uni bog‘langan terminallardan shu so‘rovning o‘zida olib tashlaydi (`DeviceRemovalService`, ko‘pi bilan 20 soniya). Ulgurmagani va javob bermagani `device_removals` jadvalida qoladi; `devices:process-removals` har daqiqa takrorlaydi (scheduler kerak, queue worker kerak emas). Terminal rad etsa: 1, 5, 15, 60 daqiqadan keyin, 10-rad etishdan boshlab kuniga bir marta va bitta Telegram xabari. Shu JSHSHIR bilan xodim tizimda yana bor bo‘lsa, u terminaldan o‘chirilmaydi; terminalga qayta yuborilsa, kutilayotgan o‘chirish bekor bo‘ladi. Kimlar kutilayotgani qurilma sahifasida ko‘rinadi.
 
-**Queue** faqat bitta holatda ishlatiladi: tahrirda yuz rasmi olib tashlanganda yuzni qurilmalardan o‘chirish (`RemoveHikvisionFacesJob`).
+**Tahrirda yuzni olib tashlash** ham shunday: yuz terminallardan shu so‘rovning o‘zida olinadi, xodimning o‘zi qoladi (`device_removals.kind = face`). `FDDelete` haqiqiy terminalda tasdiqlanmagan, shuning uchun keyin `FDSearch` bilan yuz qolmagani tekshiriladi.
 
-Ishga tushirish: `php artisan queue:work` (yoki `composer dev` ichidagi `queue:listen`).
+**Queue** endi ishlatilmaydi.
 
 ## Qurilma amallari (admin jadvali)
 
@@ -261,7 +261,7 @@ docs/hikvision-integration.md  — ushbu fayl
 
 1. Har bir HTTP chaqiruvda timeout (`connect_timeout`, `timeout`)
 2. Barcha ISAPI javoblarini log qilish (`storage/logs/laravel.log`)
-3. Serverda scheduler (`schedule:run` har daqiqa) ishlashi shart; `queue:work` faqat yuzni o‘chirish uchun kerak
+3. Serverda scheduler (`schedule:run` har daqiqa) ishlashi shart; `queue:work` kerak emas
 4. Har bir qurilma modeli uchun rasmiy Hikvision API hujjatini tekshirish
 
 ## Eslatma

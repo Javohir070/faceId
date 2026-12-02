@@ -245,7 +245,7 @@ export default function Index({
                         type="error"
                         showIcon
                         className="!mt-4"
-                        message={filterErrors.length === 1 ? filterErrors[0] : (
+                        title={filterErrors.length === 1 ? filterErrors[0] : (
                             <ul className="m-0 list-disc pl-4">
                                 {filterErrors.map((message) => <li key={message}>{message}</li>)}
                             </ul>

@@ -176,7 +176,7 @@ export default function Home({ stats = {}, devices = [] }) {
                     type="warning"
                     showIcon
                     icon={<WarningOutlined />}
-                    message={`${offlineDevices} ta qurilma oflayn`}
+                    title={`${offlineDevices} ta qurilma oflayn`}
                     description="Qurilmalar bo‘limida ulanish holatini tekshiring va kerak bo‘lsa qayta ulang."
                     action={(
                         <Button

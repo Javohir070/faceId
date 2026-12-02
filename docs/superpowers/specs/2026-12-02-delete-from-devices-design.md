@@ -71,7 +71,6 @@ bitta Telegram xabari (ismsiz: uni boshqa bo‘lim foydalanuvchisi ham oladi).
   foydalanuvchilariga tegilmaydi.
 - Integratsiya API `DELETE` o‘zgarmaydi: biror terminal xato bersa, xodim tizimda qoladi (502). Eski API ham shunday.
 - “Qurilmadan o‘chirish” va “Tozalash” tugmalari o‘zgarmaydi (ular allaqachon darhol ishlaydi).
-- Tahrirda yuz rasmini o‘chirish (`RemoveHikvisionFacesJob`) bu ishga kirmaydi. Unda ham xuddi shu muammo bor.
 
 ## Anti-maqsad
 
@@ -90,3 +89,15 @@ Testlar terminalga chiqmaydi (`Http::fake` / mock): darhol o‘chirish, oflayn t
 chegarasi, ommaviy o‘chirish, rad etish chegarasi, qayta qo‘shilgan xodim, tortishda o‘tkazish, bo‘lim cheklovi.
 Brauzerda soxta terminal bilan tekshirildi: biri darhol o‘chirdi, javob bermagani yoqilgach keyingi urinishda o‘chirdi.
 Haqiqiy terminalda tekshirilmagan.
+
+## Qo‘shimcha: yuz rasmi (2026-12-02)
+
+Foydalanuvchi: “yuz rasmini ham queue:work siz o‘chadigan qil”. Shu mexanizm, `device_removals.kind = face`:
+
+- Tahrirda yuz olib tashlansa, u terminallardan shu so‘rovda olinadi; xodim tizimda va terminalda qoladi. Ulgurmagani va
+  javob bermagani har daqiqa takrorlanadi, qurilma sahifasida “Faqat yuzi” deb ko‘rinadi.
+- `FDDelete` manzili haqiqiy terminalda tasdiqlanmagan va rasmiy hujjatda topilmadi. Boshqa, sinalmagan o‘chirish manzili
+  ham qo‘shilmadi (terminallar umumiy). Buning o‘rniga “OK” dan keyin `FDSearch` bilan so‘raladi: yuz hali bor bo‘lsa —
+  rad etilgan hisoblanadi va ko‘rinadi; yo‘q bo‘lsa — bajarilgan.
+- Yuz yuborilayotganda olib tashlansa yoki eski ro‘yxat bilan sinxronlansa, u terminalga qaytmaydi. Kutilayotgan yuz
+  “Xodim tortish” da ham qaytarilmaydi. Yangi yuz yuborilsa, kutilayotgan ish bekor bo‘ladi.

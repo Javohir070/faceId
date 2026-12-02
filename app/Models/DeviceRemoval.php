@@ -6,10 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Tizimdan o‘chirilgan xodimni bitta terminaldan o‘chirish ishi. Terminaldan o‘chgach yozuv ham o‘chadi.
+ * Tizimdan o‘chirilgan xodimni (yoki faqat olib tashlangan yuz rasmini) bitta terminaldan o‘chirish ishi.
+ * Terminaldan o‘chgach yozuv ham o‘chadi.
  */
 class DeviceRemoval extends Model
 {
+    /** Odamning o‘zi: tizimdan o‘chirilgan. */
+    public const KIND_USER = 'user';
+
+    /** Faqat yuz rasmi: xodim tizimda va terminalda qoladi. */
+    public const KIND_FACE = 'face';
+
     /** Shuncha marta rad etilsa Telegram’ga xabar ketadi va kuniga bir marta uriniladi. */
     public const REJECTION_LIMIT = 10;
 
@@ -18,6 +25,7 @@ class DeviceRemoval extends Model
      */
     protected $fillable = [
         'device_id',
+        'kind',
         'employee_card',
         'employee_name',
         'department_id',
@@ -31,6 +39,7 @@ class DeviceRemoval extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'kind' => self::KIND_USER,
         'attempts' => 0,
         'rejections' => 0,
     ];
@@ -45,6 +54,11 @@ class DeviceRemoval extends Model
             'rejections' => 'integer',
             'next_attempt_at' => 'datetime',
         ];
+    }
+
+    public function isFace(): bool
+    {
+        return $this->kind === self::KIND_FACE;
     }
 
     /** Terminal ulanadi, lekin o‘chirishni rad etyapti. */

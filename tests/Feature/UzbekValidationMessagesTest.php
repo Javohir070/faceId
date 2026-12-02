@@ -64,6 +64,19 @@ class UzbekValidationMessagesTest extends TestCase
         }
     }
 
+    public function test_json_error_summary_is_uzbek(): void
+    {
+        $admin = $this->createUserWithPermissions();
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.notes.store'), ['employee_id' => 999999])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Xodim topilmadi. (va yana 3 ta xato)');
+        $this->actingAs($admin)
+            ->postJson(route('admin.notes.store'), ['type' => 1, 'note' => 'Sinov'])
+            ->assertJsonPath('message', 'Xodim maydoni to‘ldirilishi shart. (va yana 1 ta xato)');
+    }
+
     public function test_failed_login_message_is_uzbek(): void
     {
         $user = User::factory()->create();

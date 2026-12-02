@@ -201,11 +201,16 @@ class EmployeeController extends Controller
         $data = $request->validated();
         $data['remove_face'] = $request->boolean('remove_face');
 
-        $this->employeeService->update($employee, $data);
+        $result = $this->employeeService->updateAndReport($employee, $data);
 
         return redirect()
             ->route('admin.employees.index')
-            ->with('success', 'Xodim muvaffaqiyatli yangilandi. O‘zgarishni qurilmaga yuborish uchun Sinxronizatsiya sahifasidan foydalaning.');
+            ->with('success', implode(' ', array_filter([
+                'Xodim muvaffaqiyatli yangilandi.',
+                $result['removed'] > 0 ? 'Yuzi '.$result['removed'].' ta terminaldan olib tashlandi.' : null,
+                $this->pendingRemovalsText($result['pending'], 'Yuzi %d tasidan hali olib tashlanmadi'),
+                'O‘zgarishni qurilmaga yuborish uchun Sinxronizatsiya sahifasidan foydalaning.',
+            ])));
     }
 
     public function destroy(Employee $employee): RedirectResponse

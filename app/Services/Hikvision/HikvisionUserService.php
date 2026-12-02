@@ -634,6 +634,44 @@ class HikvisionUserService
     }
 
     /**
+     * Odamning yuzi terminalda bormi (faqat o‘qiydi). Aniq "topilmadi" javobidagina false; tushunarsiz javobda null.
+     */
+    public function faceExists(Device $device, string $employeeNo): ?bool
+    {
+        $response = $this->client->request(
+            $device,
+            'POST',
+            '/ISAPI/Intelligent/FDLib/FDSearch',
+            ['format' => 'json'],
+            [
+                'searchResultPosition' => 0,
+                'maxResults' => 1,
+                'faceLibType' => config('hikvision.face_lib_type', 'blackFD'),
+                'FDID' => (string) config('hikvision.face_lib_id', '1'),
+                'FPID' => $employeeNo,
+            ],
+        );
+
+        // Parol noto‘g‘ri — terminal rad etgani emas: chaqiruvchi buni ulanish xatosi kabi ko‘radi.
+        if ($response->unauthorized()) {
+            throw new \RuntimeException('Terminal login yoki paroli noto‘g‘ri', 401);
+        }
+
+        if ($response->failed()) {
+            return null;
+        }
+
+        $status = data_get($response->json(), 'responseStatusStrg') ?? data_get($response->json(), 'FDSearchResult.responseStatusStrg');
+
+        if ($status === 'NO MATCH') {
+            return false;
+        }
+
+        // Javob JSON yoki rasm bilan birga multipart bo‘lishi mumkin.
+        return preg_match('/"FPID"\s*:\s*"'.preg_quote($employeeNo, '/').'"/', $response->body()) === 1 ? true : null;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function buildUserPayload(Employee $employee): array

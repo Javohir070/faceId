@@ -303,6 +303,10 @@ class EmployeePullService
         string $employeeNo,
         ?string $picUrl,
     ): bool {
+        if ($this->removals->blocksFacePull($device, $employeeNo)) {
+            return false;
+        }
+
         try {
             $base64 = $this->userService->downloadFaceBase64($device, $employeeNo, $picUrl);
         } catch (\Throwable $exception) {

@@ -416,7 +416,7 @@ function DeviceQuickActions({ device }) {
     );
 }
 
-/** Tizimdan o‘chirilgan, lekin hali shu terminaldan olinmagan xodimlar. */
+/** Tizimdan o‘chirilgan, lekin hali shu terminaldan olinmagan xodimlar va yuz rasmlari. */
 function PendingRemovalsPanel({ rows }) {
     return (
         <div className="rounded-xl border border-line bg-surface shadow-ambient">
@@ -430,8 +430,8 @@ function PendingRemovalsPanel({ rows }) {
                     </span>
                 </h2>
                 <p className="mt-0.5 text-sm text-ink-muted">
-                    Bu xodimlar tizimdan o‘chirilgan, lekin terminaldan hali olinmagan — eshikdan o‘tishi mumkin. Tizim
-                    o‘zi qayta urinadi.
+                    Tizimdan o‘chirilgan, lekin terminaldan hali olinmagan xodimlar va yuz rasmlari. Ungacha ular eshikdan
+                    o‘tishi mumkin. Tizim o‘zi qayta urinadi.
                 </p>
             </div>
             <div className="overflow-x-auto">
@@ -440,6 +440,7 @@ function PendingRemovalsPanel({ rows }) {
                         <tr>
                             <th className="w-12">№</th>
                             <th>F.I.Sh.</th>
+                            <th>Nima o‘chiriladi</th>
                             <th>O‘chirilgan vaqt</th>
                             <th>Holat</th>
                             <th>Oxirgi xato</th>
@@ -450,6 +451,7 @@ function PendingRemovalsPanel({ rows }) {
                             <tr key={row.id}>
                                 <td className="font-medium text-ink-subtle">{index + 1}</td>
                                 <td className="font-medium">{row.name}</td>
+                                <td>{row.kind === 'face' ? 'Faqat yuzi' : 'Xodim'}</td>
                                 <td className="whitespace-nowrap tabular-nums">{row.created_at || '—'}</td>
                                 <td>
                                     {row.readded ? (
