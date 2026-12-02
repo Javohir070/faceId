@@ -95,6 +95,10 @@ Xodim yaratish/yangilash **avtomatik** qurilmaga yubormaydi. Qurilmaga yuborish 
 
 Bu amallar `EmployeeSyncService` orqali **so‘rovning o‘zida (sinxron)** bajariladi va natija flash xabarda qaytadi. Sinxronizatsiya sahifasi har bir xodim × qurilma juftligi uchun `POST /admin/sync/transfer-one` ni alohida chaqirib, progress oynasida ko‘rsatadi.
 
+**Event tortish** sahifasi ham shunday ishlaydi: har bir qurilma × kun uchun `POST /admin/reports/pull-one`. So‘rov 20 soniyadan oshsa `next_position` qaytadi va sahifa shu kunni o‘sha joydan davom ettiradi (butun oraliq bitta so‘rovda nginx ning 60 soniyasiga sig‘masdi — 504).
+
+**Xodim tortish** sahifasi qurilmadagi xodimlarni 30 tadan oladi: `POST /admin/employees/pull-one`. Vaqtning ko‘pi yuz rasmlariga ketadi, shuning uchun 10 soniyadan keyin so‘rov to‘xtaydi va `next_position` qaytaradi; sahifa u `null` bo‘lguncha davom ettiradi.
+
 **Queue** faqat ikki holatda ishlatiladi: xodim o‘chirilganda uni bog‘langan qurilmalardan olib tashlash (`RemoveHikvisionUsersJob`) va tahrirda yuz rasmi olib tashlanganda yuzni qurilmalardan o‘chirish (`RemoveHikvisionFacesJob`).
 
 Ishga tushirish: `php artisan queue:work` (yoki `composer dev` ichidagi `queue:listen`).

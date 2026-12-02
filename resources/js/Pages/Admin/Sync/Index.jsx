@@ -1,22 +1,18 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { CalendarOutlined } from '@ant-design/icons';
-import { App as AntApp, Button, Checkbox, Input, Modal, Pagination, Progress, Select } from 'antd';
+import { App as AntApp, Button, Checkbox, Input, Pagination, Select } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { route } from '../../../routes';
 import PageHeader from '../../../Components/PageHeader';
+import ProgressModal from '../../../Components/ProgressModal';
 import ExtendValidityPanel from '../../../Components/Employees/ExtendValidityPanel';
 import { validityOptions, validityTags } from '../../../Components/EmployeeCard';
 import StatusTag from '../../../Components/StatusTag';
 import useInertiaPoll from '../../../hooks/useInertiaPoll';
+import { postJson } from '../../../utils/http';
 
 const POLL_MS = 5000;
-
-function getXsrfToken() {
-    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-
-    return match ? decodeURIComponent(match[1]) : '';
-}
 
 function formatSyncLogLine(result) {
     return `IP: ${result.device_ip}; ID: ${result.employee_card || result.employee_id}; Error: ${result.message}`;
@@ -181,77 +177,6 @@ function PanelTable({
     );
 }
 
-function SyncProgressModal({
-    open,
-    current,
-    total,
-    logs,
-    done,
-    cancelled,
-    onClose,
-    onCancel,
-}) {
-    const percent = total > 0 ? Math.round((current / total) * 100) : 0;
-    const logText = logs.join('\n');
-
-    return (
-        <Modal
-            open={open}
-            title="Sinxronizatsiya jarayoni"
-            closable={done}
-            mask={{ closable: done }}
-            keyboard={done}
-            onCancel={onClose}
-            footer={done ? (
-                <Button type="primary" onClick={onClose}>
-                    Yopish
-                </Button>
-            ) : (
-                <Button danger onClick={onCancel}>
-                    Bekor qilish
-                </Button>
-            )}
-            width={640}
-            destroyOnHidden
-        >
-            <div className="space-y-4">
-                <div>
-                    <p className="mb-2 text-sm font-semibold text-ink">
-                        Progress
-                        {' '}
-                        {current}
-                        /
-                        {total}
-                        {' '}
-                        (
-                        {percent}
-                        %)
-                        {cancelled && !done ? ' — to‘xtatilmoqda...' : null}
-                        {done && cancelled ? ' — bekor qilindi' : null}
-                        {done && !cancelled ? ' — yakunlandi' : null}
-                    </p>
-                    <Progress
-                        percent={percent}
-                        status={done ? (cancelled || logs.length > 0 ? 'exception' : 'success') : 'active'}
-                    />
-                </div>
-
-                <div>
-                    <p className="mb-2 text-sm font-semibold text-ink">
-                        Xatolar / jurnal
-                        {logs.length > 0 ? ` (${logs.length})` : ''}
-                    </p>
-                    <textarea
-                        readOnly
-                        value={logText || (done ? 'Xato yo‘q.' : 'Jarayon ketmoqda...')}
-                        className="h-52 w-full resize-y rounded-lg border border-line bg-surface-muted px-3 py-2 font-mono text-xs leading-5 text-ink"
-                    />
-                </div>
-            </div>
-        </Modal>
-    );
-}
-
 /** Terminal kiritmaydigan yoki tez orada kiritmay qo‘yadigan xodimlar. */
 const NEEDS_EXTENSION = ['expired', 'expiring'];
 
@@ -369,19 +294,9 @@ export default function Index({ devices = [], employees = [], categories = [], d
             const job = jobs[i];
 
             try {
-                const response = await fetch(route('admin.sync.transfer-one'), {
-                    method: 'POST',
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-XSRF-TOKEN': getXsrfToken(),
-                    },
-                    credentials: 'same-origin',
-                    body: JSON.stringify({
-                        device_id: job.deviceId,
-                        employee_id: job.employeeId,
-                    }),
+                const response = await postJson(route('admin.sync.transfer-one'), {
+                    device_id: job.deviceId,
+                    employee_id: job.employeeId,
                 });
 
                 const result = await response.json().catch(() => null);
@@ -503,8 +418,9 @@ export default function Index({ devices = [], employees = [], categories = [], d
                 )}
             />
 
-            <SyncProgressModal
+            <ProgressModal
                 open={progressOpen}
+                title="Sinxronizatsiya jarayoni"
                 current={progressCurrent}
                 total={progressTotal}
                 logs={progressLogs}

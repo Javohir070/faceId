@@ -18,10 +18,10 @@ class PullReportEventsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'device_ids' => ['required', 'array', 'min:1'],
-            'device_ids.*' => ['integer', new VisibleDevice],
-            'date_from' => ['required', 'date'],
-            'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+            'device_id' => ['required', 'integer', new VisibleDevice],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            // Yuqori chegara — terminal doim "yana bor" desa ham sahifa cheksiz aylanmasin.
+            'position' => ['nullable', 'integer', 'between:0,100000'],
         ];
     }
 
@@ -31,11 +31,12 @@ class PullReportEventsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'device_ids.required' => 'Kamida bitta qurilma tanlang.',
-            'device_ids.min' => 'Kamida bitta qurilma tanlang.',
-            'date_from.required' => 'Boshlanish sanasini tanlang.',
-            'date_to.required' => 'Tugash sanasini tanlang.',
-            'date_to.after_or_equal' => 'Tugash sanasi boshlanish sanasidan oldin bo‘lmasligi kerak.',
+            'device_id.required' => 'Qurilmani tanlang.',
+            'date.required' => 'Kunni tanlang.',
+            'date.date_format' => 'Kun YYYY-MM-DD ko‘rinishida bo‘lishi kerak.',
+            'date.before_or_equal' => 'Kelajakdagi kunni tortib bo‘lmaydi.',
+            'position.integer' => 'Davom ettirish joyi butun son bo‘lishi kerak.',
+            'position.between' => 'Davom ettirish joyi 0 dan 100000 gacha bo‘lishi kerak.',
         ];
     }
 }

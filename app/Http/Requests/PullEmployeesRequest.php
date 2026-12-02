@@ -18,8 +18,9 @@ class PullEmployeesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'device_ids' => ['required', 'array', 'min:1'],
-            'device_ids.*' => ['integer', new VisibleDevice],
+            'device_id' => ['required', 'integer', new VisibleDevice],
+            // Yuqori chegara — terminal doim "yana bor" desa ham sahifa cheksiz aylanmasin.
+            'position' => ['nullable', 'integer', 'between:0,100000'],
         ];
     }
 
@@ -29,8 +30,9 @@ class PullEmployeesRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'device_ids.required' => 'Kamida bitta qurilma tanlang.',
-            'device_ids.min' => 'Kamida bitta qurilma tanlang.',
+            'device_id.required' => 'Qurilmani tanlang.',
+            'position.integer' => 'Davom ettirish joyi butun son bo‘lishi kerak.',
+            'position.between' => 'Davom ettirish joyi 0 dan 100000 gacha bo‘lishi kerak.',
         ];
     }
 }

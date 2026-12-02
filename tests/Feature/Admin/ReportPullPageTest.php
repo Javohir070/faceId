@@ -8,10 +8,8 @@ use App\Models\Device;
 use App\Models\Employee;
 use App\Models\Report;
 use App\Models\User;
-use App\Services\Hikvision\HikvisionEventPullService;
-use Carbon\Carbon;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -84,20 +82,27 @@ class ReportPullPageTest extends TestCase
             'card' => '123741',
         ]);
 
-        $payload = [
-            'device_ids' => [$device->id],
-            'date_from' => '2026-07-21',
-            'date_to' => '2026-07-21',
-        ];
-
-        $this->withoutMiddleware(ValidateCsrfToken::class);
+        $payload = ['device_id' => $device->id, 'date' => '2026-07-21'];
 
         $this->actingAs($admin)
-            ->post(route('admin.reports.pull.store'), $payload)
-            ->assertRedirect(route('admin.reports.index', [
-                'date_from' => '2026-07-21',
-                'date_to' => '2026-07-21',
-            ]));
+            ->postJson(route('admin.reports.pull-one'), $payload)
+            ->assertOk()
+            ->assertJson([
+                'status' => 'success',
+                'device_id' => $device->id,
+                'device_name' => $device->name,
+                'device_ip' => '192.168.100.115',
+                'date' => '2026-07-21',
+                'imported' => 1,
+                'duplicates' => 0,
+                'invalid' => 0,
+                'next_position' => null,
+            ]);
+
+        // Faqat so‘ralgan kun olinadi.
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'AcsEvent')
+            && str_starts_with((string) data_get($request->data(), 'AcsEventCond.startTime'), '2026-07-21T00:00:00')
+            && str_starts_with((string) data_get($request->data(), 'AcsEventCond.endTime'), '2026-07-21T23:59:59'));
 
         $this->assertDatabaseCount('reports', 1);
         $this->assertDatabaseHas('reports', [
@@ -106,22 +111,12 @@ class ReportPullPageTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->post(route('admin.reports.pull.store'), $payload)
-            ->assertRedirect();
+            ->postJson(route('admin.reports.pull-one'), $payload)
+            ->assertOk()
+            ->assertJson(['status' => 'success', 'imported' => 0, 'duplicates' => 1]);
 
         $this->assertDatabaseCount('reports', 1);
         $this->assertDatabaseCount('access_controller_events', 1);
-
-        $service = app(HikvisionEventPullService::class);
-        $again = $service->pullDevicesInRange(
-            [$device->id],
-            Carbon::parse('2026-07-21')->startOfDay(),
-            Carbon::parse('2026-07-21')->endOfDay(),
-        );
-
-        $this->assertSame(0, $again['imported']);
-        $this->assertSame(1, $again['skipped']);
-        $this->assertDatabaseCount('reports', 1);
     }
 
     public function test_unauthorized_user_cannot_access_pull_page(): void
@@ -132,6 +127,13 @@ class ReportPullPageTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('admin.reports.pull'))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->postJson(route('admin.reports.pull-one'), [
+                'device_id' => Device::factory()->create()->id,
+                'date' => '2026-08-05',
+            ])
             ->assertForbidden();
     }
 
@@ -157,12 +159,9 @@ class ReportPullPageTest extends TestCase
                     === collect([$created->id, $linked->id])->sort()->values()->all()));
 
         $this->actingAs($user)
-            ->post(route('admin.reports.pull.store'), [
-                'device_ids' => [$foreign->id],
-                'date_from' => '2026-08-05',
-                'date_to' => '2026-08-05',
-            ])
-            ->assertSessionHasErrors('device_ids.0');
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $foreign->id, 'date' => '2026-08-05'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('device_id');
 
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'AcsEvent'));
     }
@@ -187,7 +186,7 @@ class ReportPullPageTest extends TestCase
                 ->where('categories.0.id', $own->id));
     }
 
-    public function test_user_without_reports_permission_stays_on_pull_page_after_pull(): void
+    public function test_user_without_reports_permission_can_pull(): void
     {
         Http::fake(['*AcsEvent*' => Http::response([
             'AcsEvent' => ['searchID' => 'biocontrol-search', 'responseStatusStrg' => 'OK', 'numOfMatches' => 0, 'InfoList' => []],
@@ -199,13 +198,9 @@ class ReportPullPageTest extends TestCase
         $device = Device::factory()->create(['user_id' => $user->id, 'is_online' => true]);
 
         $this->actingAs($user)
-            ->post(route('admin.reports.pull.store'), [
-                'device_ids' => [$device->id],
-                'date_from' => '2026-08-05',
-                'date_to' => '2026-08-05',
-            ])
-            ->assertRedirect(route('admin.reports.pull'))
-            ->assertSessionHas('success');
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $device->id, 'date' => '2026-08-05'])
+            ->assertOk()
+            ->assertJson(['status' => 'success', 'imported' => 0]);
     }
 
     public function test_pull_requests_all_access_minors_with_stable_search_id_and_paginates(): void
@@ -265,15 +260,10 @@ class ReportPullPageTest extends TestCase
         Employee::factory()->create(['card' => '1001', 'name' => 'Card User']);
         Employee::factory()->create(['card' => '2002', 'name' => 'Face Card Only']);
 
-        $this->withoutMiddleware(ValidateCsrfToken::class);
-
         $this->actingAs($admin)
-            ->post(route('admin.reports.pull.store'), [
-                'device_ids' => [$device->id],
-                'date_from' => '2026-08-05',
-                'date_to' => '2026-08-05',
-            ])
-            ->assertRedirect();
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $device->id, 'date' => '2026-08-05'])
+            ->assertOk()
+            ->assertJson(['imported' => 2]);
 
         Http::assertSent(function (Request $request) {
             if (! str_contains($request->url(), 'AcsEvent')) {
@@ -374,20 +364,137 @@ class ReportPullPageTest extends TestCase
             'is_online' => true,
         ]);
 
-        $this->withoutMiddleware(ValidateCsrfToken::class);
+        // Soat to‘xtatiladi: sekin mashinada ham vaqt chegarasi ishga tushmasin.
+        $this->freezeTime();
 
         $this->actingAs($admin)
-            ->post(route('admin.reports.pull.store'), [
-                'device_ids' => [$device->id],
-                'date_from' => '2026-08-05',
-                'date_to' => '2026-08-05',
-            ])
-            ->assertRedirect()
-            ->assertSessionHas('success');
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $device->id, 'date' => '2026-08-05'])
+            ->assertOk()
+            ->assertJson(['status' => 'success', 'imported' => 2100, 'invalid' => 1050, 'next_position' => null]);
 
         // 105 pages * 20 identity events = 2100 imported (10 noise per page skipped)
         $this->assertDatabaseCount('reports', 2100);
         $this->assertGreaterThan(100, $page);
+    }
+
+    public function test_long_day_stops_at_time_limit_and_continues_from_next_position(): void
+    {
+        $this->freezeTime();
+
+        // 5 sahifa × 30 ta; terminal har sahifaga 15 soniyada javob beradi.
+        Http::fake(function (Request $request) {
+            $this->travel(15)->seconds();
+
+            $position = (int) data_get($request->data(), 'AcsEventCond.searchResultPosition', 0);
+            $items = [];
+
+            for ($n = $position; $n < min($position + 30, 150); $n++) {
+                $items[] = [
+                    'major' => 5,
+                    'minor' => 75,
+                    'time' => sprintf('2026-08-05T09:%02d:%02d+05:00', intdiv($n, 60), $n % 60),
+                    'employeeNoString' => (string) (20000 + $n),
+                    'name' => 'User '.$n,
+                ];
+            }
+
+            return Http::response(['AcsEvent' => [
+                'responseStatusStrg' => $position + 30 >= 150 ? 'OK' : 'MORE',
+                'totalMatches' => 150,
+                'numOfMatches' => count($items),
+                'InfoList' => $items,
+            ]], 200);
+        });
+
+        $admin = $this->createUserWithPermissions([
+            config('menu_permissions.resources')['reports-pull'],
+        ]);
+        $device = Device::factory()->create(['is_online' => true]);
+
+        $positions = [];
+        $position = 0;
+
+        while ($position !== null) {
+            $positions[] = $position;
+            $position = $this->actingAs($admin)
+                ->postJson(route('admin.reports.pull-one'), [
+                    'device_id' => $device->id,
+                    'date' => '2026-08-05',
+                    'position' => $position,
+                ])
+                ->assertOk()
+                ->assertJson(['status' => 'success', 'duplicates' => 0])
+                ->json('next_position');
+        }
+
+        // Har so‘rov 2 sahifadan keyin (30 soniya > 20) to‘xtaydi, hech bir event tushib qolmaydi.
+        $this->assertSame([0, 60, 120], $positions);
+        $this->assertDatabaseCount('reports', 150);
+
+        $searchIds = Http::recorded()
+            ->map(fn (array $pair) => data_get($pair[0]->data(), 'AcsEventCond.searchID'))
+            ->unique();
+        $this->assertCount(1, $searchIds);
+    }
+
+    public function test_unreachable_device_returns_failed_with_reason(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Operation timed out'));
+
+        $admin = $this->createUserWithPermissions([
+            config('menu_permissions.resources')['reports-pull'],
+        ]);
+        $device = Device::factory()->create(['name' => 'Kirish', 'is_online' => true]);
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $device->id, 'date' => '2026-08-05'])
+            ->assertOk()
+            ->assertJson([
+                'status' => 'failed',
+                'device_name' => 'Kirish',
+                'date' => '2026-08-05',
+                'imported' => 0,
+                'next_position' => null,
+            ]);
+
+        $this->assertStringContainsString('Qurilma javob bermadi', $response->json('message'));
+    }
+
+    public function test_device_without_credentials_is_not_called(): void
+    {
+        Http::fake();
+
+        $admin = $this->createUserWithPermissions([
+            config('menu_permissions.resources')['reports-pull'],
+        ]);
+        $device = Device::factory()->create(['user' => '', 'password' => '']);
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $device->id, 'date' => '2026-08-05'])
+            ->assertOk()
+            ->assertJson(['status' => 'failed', 'message' => 'Login/parol sozlanmagan']);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_future_day_is_rejected(): void
+    {
+        Http::fake();
+
+        $admin = $this->createUserWithPermissions([
+            config('menu_permissions.resources')['reports-pull'],
+        ]);
+        $device = Device::factory()->create();
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.reports.pull-one'), [
+                'device_id' => $device->id,
+                'date' => now()->addDay()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('date');
+
+        Http::assertNothingSent();
     }
 
     public function test_scoped_user_pull_links_other_department_events_to_their_employee(): void
@@ -432,15 +539,9 @@ class ReportPullPageTest extends TestCase
         // Bo‘lim foydalanuvchisi faqat o‘ziga bog‘langan qurilmadan tortadi.
         $device->users()->attach($user->id);
 
-        $this->withoutMiddleware(ValidateCsrfToken::class);
-
         $this->actingAs($user)
-            ->post(route('admin.reports.pull.store'), [
-                'device_ids' => [$device->id],
-                'date_from' => '2026-07-21',
-                'date_to' => '2026-07-21',
-            ])
-            ->assertRedirect();
+            ->postJson(route('admin.reports.pull-one'), ['device_id' => $device->id, 'date' => '2026-07-21'])
+            ->assertOk();
 
         $this->assertDatabaseCount('reports', 1);
         $this->assertDatabaseHas('reports', [

@@ -37,7 +37,7 @@ const routeBuilders = {
     ...resource('admin.employees', '/admin/employees'),
     ...resource('admin.notes', '/admin/notes'),
     'admin.employees.pull': () => '/admin/employees/pull',
-    'admin.employees.pull.store': () => '/admin/employees/pull',
+    'admin.employees.pull-one': () => '/admin/employees/pull-one',
     'admin.employees.export': () => '/admin/employees/export',
     'admin.employees.bulk-destroy': () => '/admin/employees/bulk-destroy',
     'admin.employees.bulk-extend': () => '/admin/employees/bulk-extend',
@@ -53,7 +53,7 @@ const routeBuilders = {
     'admin.attendance.notes.store': () => '/admin/attendance/notes',
     'admin.units.index': () => '/admin/units',
     'admin.reports.pull': () => '/admin/reports/pull',
-    'admin.reports.pull.store': () => '/admin/reports/pull',
+    'admin.reports.pull-one': () => '/admin/reports/pull-one',
     'admin.reports.reconcile': () => '/admin/reports/reconcile',
 
     ...resource('admin.users', '/admin/users'),

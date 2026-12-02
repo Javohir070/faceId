@@ -17,6 +17,7 @@ use App\Services\Hikvision\EventReconciliationService;
 use App\Services\Hikvision\HikvisionEventPullService;
 use App\Services\ReportQueryService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -126,52 +127,19 @@ class ReportController extends Controller
             ->all();
     }
 
-    public function pullStore(PullReportEventsRequest $request): RedirectResponse
+    /**
+     * Bitta qurilmaning bitta kunini tortadi. Event tortish sahifasi buni har bir qurilma × kun uchun ketma-ket
+     * chaqiradi; javobda `next_position` bo‘lsa, shu kunni o‘sha joydan davom ettiradi.
+     */
+    public function pullOne(PullReportEventsRequest $request): JsonResponse
     {
-        $data = $request->validated();
+        $device = Device::query()->findOrFail($request->integer('device_id'));
 
-        $startTime = Carbon::parse($data['date_from'])->startOfDay();
-        $endTime = Carbon::parse($data['date_to'])->endOfDay();
-
-        if ($startTime->diffInDays($endTime) > 31) {
-            return redirect()
-                ->route('admin.reports.pull')
-                ->with('error', 'Maksimal oraliq 31 kun. Qisqaroq sana tanlang.');
-        }
-
-        $result = $this->eventPullService->pullDevicesInRange(
-            $data['device_ids'],
-            $startTime,
-            $endTime,
-        );
-
-        $message = sprintf(
-            'Tortib olish yakunlandi: %d yangi, %d takror, %d identifikatorsiz (o‘tkazildi), %d qurilma xato.',
-            $result['imported'],
-            $result['skipped_duplicate'],
-            $result['skipped_invalid'],
-            $result['failed'],
-        );
-
-        if ($result['truncated']) {
-            $message .= ' Diqqat: juda ko‘p event — ba’zilari olinmagan bo‘lishi mumkin. Sana oralig‘ini qisqartiring.';
-        }
-
-        if ($result['imported'] === 0 && $result['failed'] > 0) {
-            return redirect()
-                ->route('admin.reports.pull')
-                ->with('error', $message.' Qurilma ulanishi yoki login/parolni tekshiring.');
-        }
-
-        // Hisobotlar ruxsati bo‘lmasa natija shu sahifada ko‘rinadi: hisobotlarga o‘tsa 403 chiqardi.
-        $target = $request->user()->can(config('menu_permissions.resources')['reports'])
-            ? route('admin.reports.index', [
-                'date_from' => $startTime->toDateString(),
-                'date_to' => $endTime->toDateString(),
-            ])
-            : route('admin.reports.pull');
-
-        return redirect($target)->with($result['failed'] > 0 ? 'error' : 'success', $message);
+        return response()->json($this->eventPullService->pullDay(
+            $device,
+            Carbon::parse($request->validated('date')),
+            $request->integer('position'),
+        ));
     }
 
     public function export(Request $request): BinaryFileResponse

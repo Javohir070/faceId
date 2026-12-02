@@ -1,11 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Button, Checkbox, DatePicker, Input, Select } from 'antd';
+import { App as AntApp, Button, Checkbox, DatePicker, Input, Select } from 'antd';
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { route } from '../../../routes';
 import PageHeader from '../../../Components/PageHeader';
+import ProgressModal from '../../../Components/ProgressModal';
 import StatusTag from '../../../Components/StatusTag';
+import { httpError, postJson } from '../../../utils/http';
 
 const reconciliationStatus = {
     ok: { tone: 'success', label: 'Mos' },
@@ -15,8 +17,21 @@ const reconciliationStatus = {
 
 const countOrDash = (value) => (value === null || value === undefined ? '—' : value);
 
+const MAX_DAYS = 31;
+
+/** Shuncha kun ketma-ket xato bersa, qurilmaning qolgan kunlari o‘tkaziladi: har biri ulanishni kutib qolmasin. */
+const MAX_DEVICE_FAILURES = 2;
+
+const emptyTotals = { imported: 0, duplicates: 0, invalid: 0, failed: 0 };
+
+const totalsText = (totals) => `${totals.imported} yangi, ${totals.duplicates} takror, `
+    + `${totals.invalid} identifikatorsiz (o‘tkazildi), ${totals.failed} kun xato.`;
+
+const isFutureDay = (value) => value.isAfter(dayjs(), 'day');
+
 export default function Pull({ devices = [], categories = [], reconciliations = [] }) {
     const { can = {} } = usePage().props;
+    const { message } = AntApp.useApp();
     const [recheckingId, setRecheckingId] = useState(null);
 
     const recheck = (row) => {
@@ -35,6 +50,14 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
     const [dateFrom, setDateFrom] = useState(dayjs().startOf('day'));
     const [dateTo, setDateTo] = useState(dayjs().endOf('day'));
     const [pulling, setPulling] = useState(false);
+    const [progressOpen, setProgressOpen] = useState(false);
+    const [progressCurrent, setProgressCurrent] = useState(0);
+    const [progressTotal, setProgressTotal] = useState(0);
+    const [progressLogs, setProgressLogs] = useState([]);
+    const [progressDone, setProgressDone] = useState(false);
+    const [progressCancelled, setProgressCancelled] = useState(false);
+    const [totals, setTotals] = useState(emptyTotals);
+    const abortRef = useRef(false);
 
     const filteredDevices = useMemo(() => {
         let rows = devices;
@@ -77,20 +100,127 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
         });
     };
 
-    const submitPull = () => {
+    /** Bitta kun: javobda `next_position` bo‘lsa, shu kun o‘sha joydan davom etadi. Xato bo‘lsa matnini qaytaradi. */
+    const pullDay = async (deviceId, date, addTotals) => {
+        let position = 0;
+
+        while (position !== null && !abortRef.current) {
+            try {
+                const response = await postJson(route('admin.reports.pull-one'), {
+                    device_id: deviceId,
+                    date,
+                    position,
+                });
+                const result = await response.json().catch(() => null);
+
+                if (!response.ok || !result) {
+                    return httpError(response.status, result);
+                }
+
+                if (result.status !== 'success') {
+                    return result.message || 'Noma’lum xato';
+                }
+
+                addTotals(result);
+                position = result.next_position;
+            } catch (error) {
+                return error.message || 'Tarmoq xatosi';
+            }
+        }
+
+        return null;
+    };
+
+    const submitPull = async () => {
         if (!dateFrom || !dateTo || selectedIds.length === 0) {
             return;
         }
 
+        const dayCount = dateTo.startOf('day').diff(dateFrom.startOf('day'), 'day') + 1;
+
+        if (dayCount > MAX_DAYS) {
+            message.error(`Maksimal oraliq ${MAX_DAYS} kun. Qisqaroq sana tanlang.`);
+
+            return;
+        }
+
+        const days = Array.from({ length: dayCount }, (_, index) => dateFrom.add(index, 'day').format('YYYY-MM-DD'));
+        const selectedDevices = devices.filter((device) => selectedIds.includes(device.id));
+        const sum = { ...emptyTotals };
+        let current = 0;
+
+        const addTotals = (result) => {
+            sum.imported += result.imported;
+            sum.duplicates += result.duplicates;
+            sum.invalid += result.invalid;
+            setTotals({ ...sum });
+        };
+
+        const addFailure = (count, line) => {
+            sum.failed += count;
+            setTotals({ ...sum });
+            setProgressLogs((prev) => [...prev, line]);
+        };
+
+        const step = (count = 1) => {
+            current += count;
+            setProgressCurrent(current);
+        };
+
+        abortRef.current = false;
         setPulling(true);
-        router.post(route('admin.reports.pull.store'), {
-            device_ids: selectedIds,
-            date_from: dateFrom.format('YYYY-MM-DD'),
-            date_to: dateTo.format('YYYY-MM-DD'),
-        }, {
-            preserveScroll: true,
-            onFinish: () => setPulling(false),
-        });
+        setProgressOpen(true);
+        setProgressCurrent(0);
+        setProgressTotal(days.length * selectedDevices.length);
+        setProgressLogs([]);
+        setProgressDone(false);
+        setProgressCancelled(false);
+        setTotals(emptyTotals);
+
+        for (const device of selectedDevices) {
+            let failures = 0;
+
+            for (let i = 0; i < days.length && !abortRef.current; i += 1) {
+                const error = await pullDay(device.id, days[i], addTotals);
+
+                if (error === null) {
+                    failures = 0;
+
+                    if (!abortRef.current) {
+                        step();
+                    }
+
+                    continue;
+                }
+
+                failures += 1;
+                addFailure(1, `${device.name} (${device.ip_address}), ${days[i]}: ${error}`);
+                step();
+
+                const rest = days.length - i - 1;
+
+                if (failures >= MAX_DEVICE_FAILURES && rest > 0) {
+                    addFailure(rest, `${device.name} (${device.ip_address}): qolgan ${rest} kun o‘tkazildi.`);
+                    step(rest);
+                    break;
+                }
+            }
+
+            if (abortRef.current) {
+                break;
+            }
+        }
+
+        setProgressDone(true);
+        setPulling(false);
+
+        if (abortRef.current) {
+            message.warning(`Bekor qilindi: ${totalsText(sum)}`);
+        } else if (sum.failed === 0) {
+            message.success(`Tortib olish yakunlandi: ${totalsText(sum)}`);
+        } else {
+            message.error(`Tortib olish yakunlandi: ${totalsText(sum)}`);
+        }
     };
 
     const canSubmit = selectedIds.length > 0 && dateFrom && dateTo && !pulling
@@ -111,6 +241,34 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
                 ) : null}
             />
 
+            <ProgressModal
+                open={progressOpen}
+                title="Event tortish jarayoni"
+                current={progressCurrent}
+                total={progressTotal}
+                logs={progressLogs}
+                done={progressDone}
+                cancelled={progressCancelled}
+                summary={totalsText(totals)}
+                doneAction={can.reports ? (
+                    <Button
+                        onClick={() => router.visit(route('admin.reports.index'), {
+                            data: {
+                                date_from: dateFrom.format('YYYY-MM-DD'),
+                                date_to: dateTo.format('YYYY-MM-DD'),
+                            },
+                        })}
+                    >
+                        Hisobotlarni ko‘rish
+                    </Button>
+                ) : null}
+                onCancel={() => {
+                    abortRef.current = true;
+                    setProgressCancelled(true);
+                }}
+                onClose={() => setProgressOpen(false)}
+            />
+
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                     <DatePicker
@@ -118,6 +276,7 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
                         placeholder="Sana dan"
                         value={dateFrom}
                         onChange={(value) => setDateFrom(value)}
+                        disabledDate={isFutureDay}
                         allowClear={false}
                     />
                     <DatePicker
@@ -125,6 +284,7 @@ export default function Pull({ devices = [], categories = [], reconciliations = 
                         placeholder="Sana gacha"
                         value={dateTo}
                         onChange={(value) => setDateTo(value)}
+                        disabledDate={isFutureDay}
                         allowClear={false}
                     />
                     <Select

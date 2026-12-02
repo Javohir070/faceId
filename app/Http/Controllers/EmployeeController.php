@@ -20,6 +20,7 @@ use App\Services\EmployeeService;
 use App\Services\Hikvision\EmployeePullService;
 use App\Services\Hikvision\EmployeeSyncService;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -86,36 +87,14 @@ class EmployeeController extends Controller
         ]);
     }
 
-    public function pullStore(PullEmployeesRequest $request): RedirectResponse
+    /**
+     * Bitta qurilmadan bitta sahifa xodim. Xodim tortish sahifasi `next_position` tugaguncha ketma-ket chaqiradi.
+     */
+    public function pullOne(PullEmployeesRequest $request): JsonResponse
     {
-        $result = $this->employeePullService->pullDevices($request->validated('device_ids'));
+        $device = Device::query()->findOrFail($request->integer('device_id'));
 
-        $message = sprintf(
-            'Xodimlar tortildi: %d yangi, %d yangilangan, %d bog‘langan, %d o‘tkazildi, %d yuz, %d qurilma xato.',
-            $result['created'],
-            $result['updated'],
-            $result['linked'],
-            $result['skipped'],
-            $result['faces'],
-            $result['failed'],
-        );
-
-        if ($result['created'] + $result['updated'] + $result['linked'] + $result['faces'] === 0
-            && $result['failed'] > 0) {
-            return redirect()
-                ->route('admin.employees.pull')
-                ->with('error', $message.' Qurilma ulanishi yoki login/parolni tekshiring.');
-        }
-
-        if ($result['failed'] > 0) {
-            return redirect()
-                ->route('admin.employees.index')
-                ->with('error', $message);
-        }
-
-        return redirect()
-            ->route('admin.employees.index')
-            ->with('success', $message);
+        return response()->json($this->employeePullService->pullPage($device, $request->integer('position')));
     }
 
     public function create(Request $request): Response

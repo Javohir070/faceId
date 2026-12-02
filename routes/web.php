@@ -111,9 +111,10 @@ Route::middleware('auth')->group(function () {
         Route::get('employees/pull', [EmployeeController::class, 'pull'])
             ->middleware('permission:'.$menuPermissions['employees-pull'])
             ->name('employees.pull');
-        Route::post('employees/pull', [EmployeeController::class, 'pullStore'])
+        // Bitta qurilmadan bitta sahifa xodim: hammasi bitta so‘rovda nginx vaqtiga sig‘masdi (504).
+        Route::post('employees/pull-one', [EmployeeController::class, 'pullOne'])
             ->middleware('permission:'.$menuPermissions['employees-pull'])
-            ->name('employees.pull.store');
+            ->name('employees.pull-one');
         Route::post('employees/bulk-destroy', [EmployeeController::class, 'bulkDestroy'])
             ->middleware(['permission:'.$menuPermissions['employees'], 'permission:'.$actionPermissions['employees']['delete']])
             ->name('employees.bulk-destroy');
@@ -144,9 +145,10 @@ Route::middleware('auth')->group(function () {
         Route::get('reports/pull', [ReportController::class, 'pull'])
             ->middleware('permission:'.$menuPermissions['reports-pull'])
             ->name('reports.pull');
-        Route::post('reports/pull', [ReportController::class, 'pullStore'])
+        // Bitta qurilma × bitta kun: katta oraliq bitta so‘rovda nginx vaqtiga sig‘masdi (504).
+        Route::post('reports/pull-one', [ReportController::class, 'pullOne'])
             ->middleware('permission:'.$menuPermissions['reports-pull'])
-            ->name('reports.pull.store');
+            ->name('reports.pull-one');
         Route::post('reports/reconcile', [ReportController::class, 'reconcile'])
             ->middleware('permission:'.$menuPermissions['reports-pull'])
             ->name('reports.reconcile');

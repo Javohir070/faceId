@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class HikvisionEventPullService
 {
@@ -24,6 +25,12 @@ class HikvisionEventPullService
 
     /** Qurilma soatidagi kichik farq uchun oldingi oraliq bilan ustma-ust olinadi. */
     private const PULL_OVERLAP_MINUTES = 5;
+
+    /**
+     * Qo‘lda tortishda bitta so‘rovning vaqt chegarasi. Nginx odatda 60 soniya kutadi; chegara sahifalar orasida
+     * tekshiriladi, shuning uchun oxirgi sahifaga (ulanish + javob) joy qoldirilgan.
+     */
+    private const MANUAL_PULL_SECONDS = 20;
 
     public function __construct(
         private readonly IsapiClient $client,
@@ -69,66 +76,64 @@ class HikvisionEventPullService
     }
 
     /**
-     * @param  list<int>  $deviceIds
-     * @return array{imported:int, skipped:int, skipped_duplicate:int, skipped_invalid:int, failed:int, devices:int, truncated:bool}
+     * Qo‘lda tortish: bitta qurilmaning bitta kuni. Ko‘p kun × qurilma bitta so‘rovda tortilsa, nginx 504 qaytarardi.
+     * Kun MANUAL_PULL_SECONDS ga sig‘masa `next_position` qaytadi va sahifa shu joydan davom ettiradi.
+     *
+     * @return array{status:'success'|'failed', device_id:int, device_name:string, device_ip:?string, date:string, imported:int, duplicates:int, invalid:int, next_position:?int, message:?string}
      */
-    public function pullDevicesInRange(array $deviceIds, Carbon $startTime, Carbon $endTime): array
+    public function pullDay(Device $device, Carbon $date, int $position = 0): array
     {
-        $imported = 0;
-        $skippedDuplicate = 0;
-        $skippedInvalid = 0;
-        $failed = 0;
-        $devices = 0;
-        $truncated = false;
+        $answer = [
+            'status' => 'failed',
+            'device_id' => $device->id,
+            'device_name' => $device->name,
+            'device_ip' => $device->ip_address,
+            'date' => $date->toDateString(),
+            'imported' => 0,
+            'duplicates' => 0,
+            'invalid' => 0,
+            'next_position' => null,
+            'message' => null,
+        ];
 
-        Device::query()
-            ->whereIn('id', $deviceIds)
-            ->orderBy('id')
-            ->each(function (Device $device) use ($startTime, $endTime, &$imported, &$skippedDuplicate, &$skippedInvalid, &$failed, &$devices, &$truncated): void {
-                if (! $device->hasIsapiCredentials()) {
-                    $failed++;
+        if (! $device->hasIsapiCredentials()) {
+            return [...$answer, 'message' => 'Login/parol sozlanmagan'];
+        }
 
-                    return;
-                }
+        try {
+            $result = $this->pullDeviceRange(
+                $device,
+                $date->copy()->startOfDay(),
+                $date->copy()->endOfDay(),
+                position: $position,
+                maxSeconds: self::MANUAL_PULL_SECONDS,
+            );
+        } catch (\Throwable $exception) {
+            Log::warning('Hikvision: qo‘lda event tortishda xatolik', [
+                'device_id' => $device->id,
+                'date' => $answer['date'],
+                'position' => $position,
+                'message' => $exception->getMessage(),
+            ]);
 
-                $devices++;
+            return [...$answer, 'message' => Str::limit($exception->getMessage(), 250)];
+        }
 
-                try {
-                    $result = $this->pullDeviceRange($device, $startTime->copy(), $endTime->copy());
-                    $imported += $result['imported'];
-                    $skippedDuplicate += $result['skipped_duplicate'];
-                    $skippedInvalid += $result['skipped_invalid'];
-                    $truncated = $truncated || $result['truncated'];
-                } catch (\Throwable $exception) {
-                    $failed++;
-                    Log::warning('Hikvision: sana oralig‘ida event tortib olishda xatolik', [
-                        'device_id' => $device->id,
-                        'start' => $startTime->toDateTimeString(),
-                        'end' => $endTime->toDateTimeString(),
-                        'message' => $exception->getMessage(),
-                    ]);
-                }
-            });
-
-        Log::info('Hikvision: qo‘lda eventlar tortib olindi', [
-            'devices' => $devices,
-            'imported' => $imported,
-            'skipped_duplicate' => $skippedDuplicate,
-            'skipped_invalid' => $skippedInvalid,
-            'failed' => $failed,
-            'truncated' => $truncated,
-            'start' => $startTime->toDateTimeString(),
-            'end' => $endTime->toDateTimeString(),
-        ]);
+        if ($result['imported'] > 0) {
+            Log::info('Hikvision: qo‘lda eventlar tortib olindi', [
+                'device_id' => $device->id,
+                'date' => $answer['date'],
+                'imported' => $result['imported'],
+            ]);
+        }
 
         return [
-            'imported' => $imported,
-            'skipped' => $skippedDuplicate + $skippedInvalid,
-            'skipped_duplicate' => $skippedDuplicate,
-            'skipped_invalid' => $skippedInvalid,
-            'failed' => $failed,
-            'devices' => $devices,
-            'truncated' => $truncated,
+            ...$answer,
+            'status' => 'success',
+            'imported' => $result['imported'],
+            'duplicates' => $result['skipped_duplicate'],
+            'invalid' => $result['skipped_invalid'],
+            'next_position' => $result['next_position'],
         ];
     }
 
@@ -191,13 +196,19 @@ class HikvisionEventPullService
     }
 
     /**
-     * @return array{imported:int, skipped:int, skipped_duplicate:int, skipped_invalid:int, truncated:bool}
-     */
-    /**
      * @param  (\Closure(string, string, string): void)|null  $inspect  har bir odamli event uchun: raqam, Toshkent vaqti (Y-m-d H:i:s), natija
+     * @param  int  $position  oldingi chaqiruv qaytargan `next_position` (shu oraliq uchun)
+     * @param  int|null  $maxSeconds  shu vaqtdan keyin sahifalar orasida to‘xtaydi; null — oxirigacha o‘qiydi
+     * @return array{imported:int, skipped:int, skipped_duplicate:int, skipped_invalid:int, truncated:bool, next_position:?int}
      */
-    public function pullDeviceRange(Device $device, Carbon $startTime, Carbon $endTime, ?\Closure $inspect = null): array
-    {
+    public function pullDeviceRange(
+        Device $device,
+        Carbon $startTime,
+        Carbon $endTime,
+        ?\Closure $inspect = null,
+        int $position = 0,
+        ?int $maxSeconds = null,
+    ): array {
         if ($endTime->lessThan($startTime)) {
             return [
                 'imported' => 0,
@@ -205,16 +216,18 @@ class HikvisionEventPullService
                 'skipped_duplicate' => 0,
                 'skipped_invalid' => 0,
                 'truncated' => false,
+                'next_position' => null,
             ];
         }
 
         $imported = 0;
         $skippedDuplicate = 0;
         $skippedInvalid = 0;
-        $position = 0;
         $processed = 0;
         $truncated = false;
+        $nextPosition = null;
         $status = '';
+        $startedAt = now();
         // Hikvision pagination: bir xil searchID + o‘sib boruvchi searchResultPosition.
         $searchId = sprintf('biocontrol-%d-%s', $device->id, $startTime->format('YmdHis'));
 
@@ -257,6 +270,11 @@ class HikvisionEventPullService
             if ($totalMatches > 0 && $position >= $totalMatches) {
                 break;
             }
+
+            if ($maxSeconds !== null && $startedAt->diffInSeconds(now()) >= $maxSeconds) {
+                $nextPosition = $position;
+                break;
+            }
         }
 
         if ($status === 'MORE' && $processed >= self::MAX_EVENTS_PER_DEVICE) {
@@ -275,6 +293,7 @@ class HikvisionEventPullService
             'skipped_duplicate' => $skippedDuplicate,
             'skipped_invalid' => $skippedInvalid,
             'truncated' => $truncated,
+            'next_position' => $nextPosition,
         ];
     }
 

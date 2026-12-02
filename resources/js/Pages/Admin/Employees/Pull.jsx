@@ -1,16 +1,34 @@
-import { Link, router } from '@inertiajs/react';
-import { Button, Checkbox, Input, Select } from 'antd';
-import { useMemo, useState } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { App as AntApp, Button, Checkbox, Input, Select } from 'antd';
+import { useMemo, useRef, useState } from 'react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { route } from '../../../routes';
 import PageHeader from '../../../Components/PageHeader';
+import ProgressModal from '../../../Components/ProgressModal';
 import StatusTag from '../../../Components/StatusTag';
+import { httpError, postJson } from '../../../utils/http';
+
+const emptyTotals = { created: 0, updated: 0, linked: 0, skipped: 0, faces: 0, failed: 0, devicesFailed: 0 };
+
+const totalsText = (totals) => `${totals.created} yangi, ${totals.updated} yangilangan, ${totals.linked} bog‘langan, `
+    + `${totals.skipped} o‘tkazildi, ${totals.faces} yuz, ${totals.failed} xodim xato, ${totals.devicesFailed} qurilma xato.`;
 
 export default function Pull({ devices = [], categories = [] }) {
+    const { can = {} } = usePage().props;
+    const { message } = AntApp.useApp();
     const [selectedIds, setSelectedIds] = useState([]);
     const [search, setSearch] = useState('');
     const [categoryFilter, setCategoryFilter] = useState(null);
     const [pulling, setPulling] = useState(false);
+    const [progressOpen, setProgressOpen] = useState(false);
+    const [progressCurrent, setProgressCurrent] = useState(0);
+    const [progressTotal, setProgressTotal] = useState(0);
+    const [progressLogs, setProgressLogs] = useState([]);
+    const [progressDone, setProgressDone] = useState(false);
+    const [progressCancelled, setProgressCancelled] = useState(false);
+    const [totals, setTotals] = useState(emptyTotals);
+    const [activeDevice, setActiveDevice] = useState(null);
+    const abortRef = useRef(false);
 
     const filteredDevices = useMemo(() => {
         let rows = devices;
@@ -56,18 +74,99 @@ export default function Pull({ devices = [], categories = [] }) {
         });
     };
 
-    const submitPull = () => {
+    /** Qurilmadagi xodimlarni sahifama-sahifa tortadi. Xato bo‘lsa matnini qaytaradi. */
+    const pullDevice = async (device, onPage) => {
+        let position = 0;
+
+        while (position !== null && !abortRef.current) {
+            try {
+                const response = await postJson(route('admin.employees.pull-one'), {
+                    device_id: device.id,
+                    position,
+                });
+                const result = await response.json().catch(() => null);
+
+                if (!response.ok || !result) {
+                    return httpError(response.status, result);
+                }
+
+                if (result.status !== 'success') {
+                    return result.message || 'Noma’lum xato';
+                }
+
+                onPage(result);
+                position = result.next_position;
+            } catch (error) {
+                return error.message || 'Tarmoq xatosi';
+            }
+        }
+
+        return null;
+    };
+
+    const submitPull = async () => {
         if (selectedIds.length === 0) {
             return;
         }
 
+        const selectedDevices = devices.filter((device) => selectedIds.includes(device.id));
+        const sum = { ...emptyTotals };
+
+        const addLog = (line) => setProgressLogs((prev) => [...prev, line]);
+
+        abortRef.current = false;
         setPulling(true);
-        router.post(route('admin.employees.pull.store'), {
-            device_ids: selectedIds,
-        }, {
-            preserveScroll: true,
-            onFinish: () => setPulling(false),
-        });
+        setProgressOpen(true);
+        setProgressCurrent(0);
+        setProgressTotal(selectedDevices.length);
+        setProgressLogs([]);
+        setProgressDone(false);
+        setProgressCancelled(false);
+        setTotals(emptyTotals);
+
+        for (let i = 0; i < selectedDevices.length && !abortRef.current; i += 1) {
+            const device = selectedDevices[i];
+            let employeesFailed = 0;
+            let reached = 0;
+
+            setActiveDevice({ name: device.name, position: 0, total: 0 });
+
+            const error = await pullDevice(device, (result) => {
+                ['created', 'updated', 'linked', 'skipped', 'faces', 'failed'].forEach((key) => {
+                    sum[key] += result[key];
+                });
+                employeesFailed += result.failed;
+                reached = result.position;
+                setTotals({ ...sum });
+                setActiveDevice({ name: device.name, position: result.position, total: result.total });
+            });
+
+            if (employeesFailed > 0) {
+                addLog(`${device.name} (${device.ip_address}): ${employeesFailed} xodim saqlanmadi, sababi server jurnalida.`);
+            }
+
+            if (error !== null) {
+                sum.devicesFailed += 1;
+                setTotals({ ...sum });
+                addLog(`${device.name} (${device.ip_address})${reached > 0 ? `, ${reached} xodimdan keyin` : ''}: ${error}`);
+            }
+
+            if (!abortRef.current) {
+                setActiveDevice(null);
+                setProgressCurrent(i + 1);
+            }
+        }
+
+        setProgressDone(true);
+        setPulling(false);
+
+        if (abortRef.current) {
+            message.warning(`Bekor qilindi: ${totalsText(sum)}`);
+        } else if (sum.failed + sum.devicesFailed === 0) {
+            message.success(`Xodimlar tortildi: ${totalsText(sum)}`);
+        } else {
+            message.error(`Xodimlar tortildi: ${totalsText(sum)}`);
+        }
     };
 
     const canSubmit = selectedIds.length > 0 && !pulling;
@@ -85,6 +184,40 @@ export default function Pull({ devices = [], categories = [] }) {
                         Xodimlarga qaytish
                     </Link>
                 )}
+            />
+
+            <ProgressModal
+                open={progressOpen}
+                title="Xodim tortish jarayoni"
+                current={progressCurrent}
+                total={progressTotal}
+                partial={activeDevice?.total > 0 ? activeDevice.position / activeDevice.total : 0}
+                logs={progressLogs}
+                done={progressDone}
+                cancelled={progressCancelled}
+                summary={(
+                    <>
+                        {activeDevice ? (
+                            <p>
+                                {activeDevice.name}
+                                {activeDevice.total > 0
+                                    ? `: ${activeDevice.position}/${activeDevice.total} xodim`
+                                    : ': tortilmoqda...'}
+                            </p>
+                        ) : null}
+                        <p>{totalsText(totals)}</p>
+                    </>
+                )}
+                doneAction={can.employees ? (
+                    <Button onClick={() => router.visit(route('admin.employees.index'))}>
+                        Xodimlarni ko‘rish
+                    </Button>
+                ) : null}
+                onCancel={() => {
+                    abortRef.current = true;
+                    setProgressCancelled(true);
+                }}
+                onClose={() => setProgressOpen(false)}
             />
 
             <div className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-ambient">

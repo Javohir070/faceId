@@ -27,39 +27,49 @@ class HikvisionUserService
     {
         $users = [];
         $position = 0;
-        $pageSize = max((int) config('hikvision.employees_pull_page_size', 30), 1);
 
         for ($page = 0; $page < self::MAX_PAGES_PER_DEVICE; $page++) {
-            $payload = $this->searchUsers($device, $position, $pageSize);
-            $items = $this->normalizeUserInfoList(data_get($payload, 'UserInfoSearch.UserInfo', []));
-            $status = (string) data_get($payload, 'UserInfoSearch.responseStatusStrg', '');
+            $result = $this->fetchUsersPage($device, $position);
 
-            foreach ($items as $item) {
-                $employeeNo = (string) (data_get($item, 'employeeNo') ?? '');
-
-                if ($employeeNo === '') {
-                    continue;
+            foreach ($result['users'] as $user) {
+                if ($user['employeeNo'] !== '') {
+                    $users[] = $user;
                 }
-
-                $users[] = [
-                    'employeeNo' => $employeeNo,
-                    'name' => (string) (data_get($item, 'name') ?? ''),
-                    'beginTime' => data_get($item, 'Valid.beginTime'),
-                    'endTime' => data_get($item, 'Valid.endTime'),
-                    'picURL' => $this->extractPicUrl($item),
-                    'gender' => data_get($item, 'gender'),
-                ];
             }
 
-            $matchCount = count($items);
-            $position += $matchCount > 0 ? $matchCount : $pageSize;
+            $position += count($result['users']);
 
-            if ($status !== 'MORE' || $matchCount === 0) {
+            if (! $result['more']) {
                 break;
             }
         }
 
         return $users;
+    }
+
+    /**
+     * Qurilmadagi foydalanuvchilarning bitta sahifasi. Raqamsizlar ham qaytadi (employeeNo bo‘sh): keyingi sahifa
+     * joyi qurilmadagi tartib bo‘yicha hisoblanadi.
+     *
+     * @return array{users: list<array{employeeNo:string, name:string, beginTime:?string, endTime:?string, picURL:?string, gender:?string}>, total:int, more:bool}
+     */
+    public function fetchUsersPage(Device $device, int $position): array
+    {
+        $payload = $this->searchUsers($device, $position);
+        $items = $this->normalizeUserInfoList(data_get($payload, 'UserInfoSearch.UserInfo', []));
+
+        return [
+            'users' => array_map(fn (array $item): array => [
+                'employeeNo' => trim((string) (data_get($item, 'employeeNo') ?? '')),
+                'name' => (string) (data_get($item, 'name') ?? ''),
+                'beginTime' => data_get($item, 'Valid.beginTime'),
+                'endTime' => data_get($item, 'Valid.endTime'),
+                'picURL' => $this->extractPicUrl($item),
+                'gender' => data_get($item, 'gender'),
+            ], $items),
+            'total' => (int) data_get($payload, 'UserInfoSearch.totalMatches', 0),
+            'more' => $items !== [] && data_get($payload, 'UserInfoSearch.responseStatusStrg') === 'MORE',
+        ];
     }
 
     /**
