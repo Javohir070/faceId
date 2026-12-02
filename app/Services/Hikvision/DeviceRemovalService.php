@@ -336,7 +336,6 @@ class DeviceRemovalService
     }
 
     /**
-     * Odam: terminal rad etsa, u terminalda bor-yo‘qligi so‘raladi — allaqachon yo‘q bo‘lsa, ish bajarilgan.
      * Yuz: o‘chirish manzili haqiqiy terminalda tasdiqlanmagan, shuning uchun “OK” javobidan keyin ham so‘raladi.
      */
     private function removeFromDevice(Device $device, DeviceRemoval $removal): bool
@@ -348,8 +347,7 @@ class DeviceRemovalService
             return $exists === false || ($deleted && $exists !== true);
         }
 
-        return $this->userService->deleteUser($device, $removal->employee_card)
-            || $this->userService->userExists($device, $removal->employee_card) === false;
+        return $this->userService->removeUser($device, $removal->employee_card);
     }
 
     /**

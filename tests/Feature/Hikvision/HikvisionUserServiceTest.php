@@ -13,6 +13,7 @@ use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Request as Psr7Request;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -123,6 +124,19 @@ class HikvisionUserServiceTest extends TestCase
         $this->assertSame('failed', $result['status']);
         $this->assertSame('Terminal bilan aloqa uzildi', $result['message']);
         $this->assertSame('Terminal bilan aloqa uzildi', $employee->devices()->first()->pivot->sync_error);
+    }
+
+    public function test_unreachable_terminal_is_reported_in_uzbek_without_its_address(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect to 192.168.77.9 port 80'));
+
+        [$device, $employee] = $this->onlineDeviceAndEmployeeWithFace();
+
+        $result = app(EmployeeSyncService::class)->transferOne($device, $employee);
+
+        $this->assertSame('failed', $result['status']);
+        $this->assertSame('Terminal javob bermadi (cURL 7)', $result['message']);
+        $this->assertSame('Terminal javob bermadi (cURL 7)', $employee->devices()->first()->pivot->sync_error);
     }
 
     public function test_rejected_user_shows_the_terminal_reason(): void

@@ -490,6 +490,15 @@ class HikvisionUserService
     }
 
     /**
+     * Odamni terminaldan o‘chiradi. Terminal rad etsa, u terminalda bor-yo‘qligi so‘raladi — allaqachon yo‘q bo‘lsa,
+     * ish bajarilgan.
+     */
+    public function removeUser(Device $device, string $employeeNo): bool
+    {
+        return $this->deleteUser($device, $employeeNo) || $this->userExists($device, $employeeNo) === false;
+    }
+
+    /**
      * Odam terminalda bormi (faqat o‘qiydi). Aniq "topilmadi" javobidagina false; tushunarsiz javobda null.
      */
     public function userExists(Device $device, string $employeeNo): ?bool

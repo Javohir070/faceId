@@ -201,8 +201,8 @@ class IntegrationEmployeeService
 
     /**
      * Xodimni u yozilgan **hamma** terminallardan (faqat foydalanuvchiniki emas — panel qoidasi kabi) so'rovning
-     * o'zida o'chiradi, keyin bazadan. Biror terminaldan o'chmasa xodim bazada qoladi (`deleted: false`) —
-     * navbatga qo'yilmaydi: serverda queue worker ishlamasa, o'chirilgan xodim terminalda qolib, o'taverardi.
+     * o'zida o'chiradi, keyin bazadan. Biror terminaldan o'chmasa xodim bazada qoladi (`deleted: false`): paneldan farqli,
+     * fonga qoldirilmaydi — `ok: true` xodim hamma terminallardan olinganini bildiradi.
      *
      * @return array{deleted: bool, terminals: list<array{id: int, name: string, status: string, message: string}>}
      */
@@ -233,7 +233,7 @@ class IntegrationEmployeeService
         $hammasi = collect($terminals)->every(fn (array $terminal): bool => $terminal['status'] === 'success');
 
         if ($hammasi) {
-            // Terminal bog'lanishlari yuqorida uzildi — EmployeeService navbatga hech narsa qo'ymaydi.
+            // Terminal bog'lanishlari yuqorida uzildi — EmployeeService fonga hech narsa qoldirmaydi.
             $this->employees->delete($employee);
         }
 

@@ -14,6 +14,7 @@ use App\Models\Scopes\AssignedDevicesScope;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -339,7 +340,7 @@ class EmployeeSyncService
 
         foreach ($devices as $device) {
             try {
-                if ($this->userService->deleteUser($device, $employee->card)) {
+                if ($this->userService->removeUser($device, $employee->card)) {
                     $employee->devices()->detach($device->id);
                     $success++;
                 } else {
@@ -539,6 +540,7 @@ class EmployeeSyncService
         $this->removals->cancel($device, (string) $employee->card);
 
         $error = null;
+        $details = null;
 
         try {
             if (! $this->userService->addOrUpdateUser($device, $employee)) {
@@ -546,13 +548,14 @@ class EmployeeSyncService
             }
         } catch (\Throwable $exception) {
             $error = $this->failureMessage($exception);
+            $details = $exception->getMessage();
         }
 
         if ($error !== null) {
             Log::error('Hikvision: xodim sync xatoligi', [
                 'device_id' => $device->id,
                 'employee_id' => $employee->id,
-                'message' => $error,
+                'message' => $details ?? $error,
             ]);
         }
 
@@ -601,11 +604,20 @@ class EmployeeSyncService
     }
 
     /**
-     * IsapiClient javobni o‘zi exception qilmaydi, shuning uchun RequestException faqat aloqa uzilganda
-     * chiqadi. Uning matnida terminalning birinchi Digest javobi (401) turadi va parol xatodek ko‘rinadi.
+     * Panelda va API javobida ko‘rinadigan sabab; to‘liq matn faqat jurnalga yoziladi.
+     *
+     * ConnectionException matnida terminal manzili bor: u tashqi tizimga chiqmasin. IsapiClient javobni o‘zi exception
+     * qilmaydi, shuning uchun RequestException faqat aloqa uzilganda chiqadi. Uning matnida terminalning birinchi
+     * Digest javobi (401) turadi va parol xatodek ko‘rinadi.
      */
     private function failureMessage(\Throwable $exception): string
     {
+        if ($exception instanceof ConnectionException) {
+            return preg_match('/cURL error (\d+)/', $exception->getMessage(), $matches) === 1
+                ? sprintf('Terminal javob bermadi (cURL %d)', $matches[1])
+                : 'Terminal javob bermadi';
+        }
+
         if (! $exception instanceof RequestException) {
             return $exception->getMessage();
         }

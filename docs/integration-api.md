@@ -39,7 +39,8 @@ biriktiring.
   `Api\DepartmentController`, `Api\GroupController` (`DirectoryApiService`) va `Api\DeviceController`. Himoya
   hammasida bir xil: `api.user:integration` (`App\Http\Middleware\AuthenticateApiUser`) va
   `EnsureApiUserHasDepartment`.
-- **Hujjat brauzerda:** `/docs/api` — har bir yo‘lni token yoki email + parol bilan shu yerdan sinash mumkin.
+- **Hujjat brauzerda:** `/docs/api` — har bir yo‘lni token yoki email + parol bilan shu yerdan sinash mumkin. Sahifa
+  `APP_ENV=local` da ochiladi, boshqa muhitda 403.
 
 ## Sozlash
 
@@ -69,10 +70,10 @@ avtomatik faqat super-admin’ga beriladi.
 | `middle_name` | yo‘q | 80 belgigacha |
 | `jshshir` | ha | Aniq 14 raqam. Butun bazada yagona — boshqa bo‘limdagi xodimda bo‘lsa ham 422 |
 | `gender` | ha | `1` erkak, `2` ayol |
-| `position` | yo‘q | Lavozim |
+| `position` | yo‘q | Lavozim, 255 belgigacha |
 | `group_id` | yo‘q | Faqat foydalanuvchi bo‘limidagi guruh |
-| `valid_from`, `valid_to` | ha | Sana va vaqt (`2026-12-01 00:00:00`) — tizim vaqti (Toshkent). Faqat sana berilsa — 00:00:00. Zona bilan kelsa (`2026-11-30T19:00:00Z`, `+03:00`) tizim vaqtiga o‘giriladi |
-| `face` | ha | Yuz rasmi, base64 JPEG yoki PNG, 1 MB gacha. `data:image/jpeg;base64,` prefiksi bo‘lishi mumkin |
+| `valid_from`, `valid_to` | ha | Sana va vaqt (`2026-12-01 00:00:00`) — tizim vaqti (Toshkent). Faqat sana berilsa — 00:00:00. Zona bilan kelsa (`2026-11-30T19:00:00Z`, `+03:00`) tizim vaqtiga o‘giriladi. `valid_to` `valid_from` dan oldin bo‘lsa — 422; o‘tib ketgan sana qabul qilinadi, lekin xodim eshikdan o‘tmaydi |
+| `face` | ha | Yuz rasmi, base64 JPEG yoki PNG. Rasmning o‘zi 1 MB gacha (base64 matni 1,4 MB gacha bo‘ladi). `data:image/jpeg;base64,` prefiksi bo‘lishi mumkin |
 
 Javob **201**:
 
@@ -89,11 +90,20 @@ Javob **201**:
 - `terminals[].status`:
   - `success` — yozildi;
   - `skipped` — terminal oflayn yoki xodimda yuz rasmi yo‘q (panel orqali qo‘shilgan xodimni `PUT` qilganda);
-  - `failed` — terminal xatosi yoki terminalning login/paroli panelda sozlanmagan.
+  - `failed` — terminal xatosi; terminalning login/paroli panelda sozlanmagan; yoki shu xodim ayni paytda boshqa
+    so‘rovda shu terminalga yozilyapti yoki undan o‘chirilyapti va 30 soniyada tugamadi (“Terminal band, birozdan keyin
+    qayta urinib ko‘ring”).
+- `terminals[].message` — odam o‘qishi uchun, matni o‘zgarishi mumkin. Dasturda faqat `status` ga tayaning. Terminal javob
+  bermasa “Terminal javob bermadi (cURL 28)” keladi: to‘liq sabab va terminal manzili faqat serverdagi jurnalda.
 - Terminalda shu JSHSHIR bilan boshqa tizim yozgan foydalanuvchi bo‘lsa, u ustidan yoziladi (o‘chirishda — o‘chadi):
   terminallar umumiy, JSHSHIR esa terminalda xodim raqami.
-- Terminal xatosi xodimni bekor qilmaydi: xodim bazada qoladi. Qayta yuborish uchun xuddi shu xodimga `PUT` yuboring
-  (masalan bo‘sh `{}`).
+- Terminal xatosi xodimni bekor qilmaydi: xodim bazada qoladi. `skipped` va `failed` terminalga xodim **keyin o‘zi
+  yozilmaydi**: terminal ishlay boshlagach, xuddi shu xodimga `PUT` yuboring (masalan bo‘sh `{}`).
+- Xodim terminallarga navbat bilan, shu so‘rovning o‘zida yoziladi: terminal ko‘p bo‘lsa javob cho‘ziladi. Mijozda kutish
+  vaqtini kamida 60 soniya qiling. Javob kelmay qolsa (masalan 504), xodim bazaga yozilgan bo‘lishi mumkin:
+  `GET …/{jshshir}` bilan tekshiring va `POST` ni emas (JSHSHIR band — 422), `PUT` ni yuboring.
+- Panelda o‘chirilgan, lekin ba’zi terminallardan hali olinmagan odam qayta qo‘shilsa, o‘chirish to‘xtaydi: u yozilgan
+  terminalda kutilayotgan o‘chirish bekor bo‘ladi, boshqa terminallarda esa odam turaveradi (qurilma sahifasida ko‘rinadi).
 - Foydalanuvchiga terminal biriktirilmagan bo‘lsa `terminals: []`.
 
 ## GET /api/integration/employees — ro‘yxat
@@ -154,27 +164,34 @@ JSHSHIR bo‘yicha xodimning tizimdagi ma’lumotlari. Xodim yo‘q yoki boshqa 
               "has_face": true,
               "face": "data:image/jpeg;base64,/9j/4AAQSkZJRg...",
               "terminals": [{"id": 3, "name": "Kirish 1", "synced": true, "synced_at": "2026-11-20 10:00:00", "sync_error": null},
-                            {"id": 4, "name": "Chiqish", "synced": false, "synced_at": null, "sync_error": "Terminal oflayn"}]}}
+                            {"id": 4, "name": "Chiqish", "synced": false, "synced_at": null, "sync_error": "Terminal xodimni qabul qilmadi: HTTP 500"}]}}
 ```
 
 - Birinchi maydonlar ro‘yxatdagi bilan bir xil. `department`, `group`, `schedule` — topilmasa `null`.
-- `status`:
-  - `active` — amal qilmoqda;
-  - `expiring` — muddati tugashiga yaqin (bir necha kun qoldi);
+- `status` — har doim bitta qiymat (ro‘yxatdagi `?status=active` esa tugashiga yaqinlarni ham oladi):
+  - `active` — amal qilmoqda, tugashiga yaqin emas;
+  - `expiring` — amal qilmoqda, lekin muddati tugashiga yaqin (bir necha kun qoldi);
   - `expired` — muddati tugagan;
   - `upcoming` — `valid_from` hali kelmagan.
 - `face` — yuz rasmi, `data:image/jpeg;base64,...` yoki `data:image/png;base64,...`. Uni to‘g‘ridan `<img src>` ga qo‘yish
   yoki `POST`/`PUT` ga qayta yuborish mumkin. Rasm yo‘q bo‘lsa `has_face: false`, `face: null`. Rasm faqat shu
   so‘rovda beriladi, ro‘yxatda yo‘q.
-- `terminals` — xodim yozilgan terminallar, faqat API foydalanuvchisiga biriktirilganlari:
-  - `synced: true` — oxirgi yozish muvaffaqiyatli bo‘lgan (`synced_at` — qachon);
-  - `synced: false` — oxirgi urinish xato bergan (`sync_error`).
+- `terminals` — xodim yozilgan yoki yozishga urinilgan terminallar, faqat API foydalanuvchisiga biriktirilganlari:
+  - `synced: true` — oxirgi urinishda yozilgan (`synced_at` — qachon);
+  - `synced: false` — oxirgi urinishda yozilmagan, sababi `sync_error` da (xato yoki “Yuz rasmi yo‘q — sinxronlanmadi”).
+- Terminal **oflayn** bo‘lgani uchun o‘tkazib yuborilgan (`skipped`) urinish bu yerda ko‘rinmaydi: xodim u terminalga hech
+  qachon yozilmagan bo‘lsa, terminal ro‘yxatda yo‘q; oldin yozilgan bo‘lsa, `synced: true` va eski `synced_at` qoladi.
+  Shuning uchun `PUT` va `extend` natijasini ularning o‘z javobidan oling.
 
 ## PUT (yoki PATCH) /api/integration/employees/{jshshir} — tahrirlash
 
-Maydonlar `POST` dagidek, lekin **hammasi ixtiyoriy**: faqat yuborilganlari o‘zgaradi. `jshshir` o‘zgarmaydi. Ismning
-bitta qismi yuborilsa, qolganlari saqlanadi va to‘liq ism qayta yig‘iladi. `valid_to` bazadagi `valid_from` dan oldin
-bo‘lsa 422 qaytadi.
+Maydonlar `POST` dagidek, lekin **hammasi ixtiyoriy**: faqat yuborilganlari o‘zgaradi. `jshshir` o‘zgarmaydi — yuborilsa
+ham e’tiborga olinmaydi. Ismning bitta qismi yuborilsa, qolganlari saqlanadi va to‘liq ism qayta yig‘iladi. Yangi muddat
+bazadagi ikkinchi chegara bilan ham solishtiriladi: `valid_to` `valid_from` dan oldin bo‘lib qolsa 422 qaytadi.
+
+- `middle_name`, `position`, `group_id` ga `null` yoki bo‘sh matn yuborilsa, maydon tozalanadi. Qolganlariga — 422.
+- Rasmni API orqali almashtirish mumkin, olib tashlash mumkin emas (`face: null` — 422). Panelda rasm olib tashlansa, yuz
+  terminallardan ham o‘chiriladi va bu xodimga `PUT` / `extend` yangi rasm yuborilmaguncha `skipped` qaytaradi.
 
 Xodim saqlangach, foydalanuvchining terminallariga **qayta yoziladi**. Javob **200**, shakli `POST` bilan bir xil.
 Boshqa terminallarda (panel orqali yozilganlarida) eski ma’lumot qoladi — ularni panelda Sinxronizatsiya qiling.
@@ -241,16 +258,21 @@ bazadan.
 {"ok": true, "terminals": [{"id": 3, "name": "Kirish 1", "status": "success", "message": "O‘chirildi"}]}
 ```
 
-Biror terminaldan o‘chirib bo‘lmasa xodim **bazada qoladi** va **502** qaytadi. Terminal ishlay boshlagach,
-qayta urinib ko‘ring:
+Biror terminaldan o‘chirib bo‘lmasa xodim **bazada qoladi** va **502** qaytadi. Oflayn terminalga ham urinib ko‘riladi.
+Terminal ishlay boshlagach, qayta urinib ko‘ring:
 
 ```json
 {"ok": false, "error": {"code": "TERMINAL_ERROR", "message": "..."},
  "terminals": [{"id": 4, "name": "Chiqish", "status": "failed", "message": "Terminal xodimni o‘chirmadi"}]}
 ```
 
-Sabab: o‘chmagan terminal navbatga qo‘yilsa va serverda queue worker ishlamasa, o‘chirilgan xodim terminalda qolib,
-eshikdan o‘taverardi. Terminal butunlay ishdan chiqqan bo‘lsa, xodimni panelda o‘chiring.
+- 502 da `success` bo‘lgan terminallardan xodim **allaqachon olib tashlangan** — u eshiklardan o‘tolmaydi. Qayta `DELETE`
+  faqat qolgan terminallarga boradi va javobda faqat o‘shalar ko‘rinadi.
+- O‘chirish fikridan qaytsangiz, xodimga `PUT` yuboring: u foydalanuvchining terminallariga qayta yoziladi.
+- Paneldagi o‘chirish boshqacha: xodim bazadan darhol o‘chadi, javob bermagan terminal esa fonda har daqiqa qayta
+  uriniladi. API da `ok: true` — xodim hamma terminallardan olingani degani, shuning uchun fonga qoldirilmaydi.
+- Terminal o‘chirishni rad etsa, odam unda bor-yo‘qligi so‘raladi. Allaqachon yo‘q bo‘lsa, `success` hisoblanadi.
+- Terminal butunlay ishdan chiqqan yoki o‘chirishni doim rad etayotgan bo‘lsa, xodimni panelda o‘chiring.
 
 ## GET /api/departments — bo‘limlar
 
@@ -372,10 +394,8 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices
 | `is_online` | mantiqiy | oxirgi tekshiruvda terminal javob berganmi |
 | `last_ping_at` | matn yoki `null` | oxirgi tekshiruv vaqti, `Y-m-d H:i:s`; hali tekshirilmagan bo‘lsa `null` |
 
-Port, login (`user`) va parol javobda **yo‘q** — ularni API orqali olib bo‘lmaydi.
-
-- `is_online` — oxirgi tekshiruvda terminal javob berganmi (`last_ping_at` — qachon). Oflayn terminalga xodim
-  yozilmaydi (`skipped`, “Terminal oflayn”).
+- `is_online` ni server har 2 daqiqada yangilaydi (`devices:ping`, `HIKVISION_PING_INTERVAL`, cron kerak). Oflayn terminalga xodim yozilmaydi (`skipped`,
+  “Terminal oflayn”).
 - Foydalanuvchiga terminal biriktirilmagan bo‘lsa `devices: []`.
 
 ## GET /api/devices/{id} — bitta terminal
@@ -421,12 +441,15 @@ terminal cheklovlari ishlamaydi, xodim tizimdagi hamma terminallarga — boshqa 
 | 403 | `OTHER_DEPARTMENT` | Bo‘limli foydalanuvchi boshqa bo‘limni so‘ragan: `GET /api/departments/{id}`, boshqa bo‘lim guruhi bilan `GET /api/groups/{id}` yoki ro‘yxatda `?department_id=` |
 | 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim, `GET /api/groups/{id}` da bunday guruh yo‘q; `GET /api/devices/{id}` da terminal yo‘q yoki foydalanuvchiniki emas |
 | 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`/`department_id`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
+| 404, 405 | — | Manzil yoki metod noto‘g‘ri (masalan JSHSHIR o‘rnida harf). Laravel’ning o‘z javobi; JSON kelishi uchun `Accept: application/json` yuboring |
+| 413 | — | So‘rov katta: javob nginx’dan, JSON emas ([serverga chiqarganda](#serverga-chiqarganda)) |
 | 429 | `TOO_MANY_ATTEMPTS` | Ko‘p xato parol ([api-auth.md](api-auth.md)) |
 | 502 | `TERMINAL_ERROR` | O‘chirishda terminal xatosi, xodim bazada qoldi |
-| 503 | `NOT_CONFIGURED` | `INTEGRATION_API_SCHEDULE_ID` yo‘q yoki foydalanuvchi bo‘limiga mos emas |
+| 503 | `NOT_CONFIGURED` | Faqat qo‘shishda: `INTEGRATION_API_SCHEDULE_ID` yo‘q yoki foydalanuvchi bo‘limiga mos emas |
+| 504 | — | Terminallar uzoq javob berdi, nginx kutmadi; ish bajarilgan bo‘lishi mumkin — `GET …/{jshshir}` bilan tekshiring |
 
-Har bir qo‘shish, tahrir, uzaytirish va o‘chirish `storage/logs/laravel.log` ga `info` bo‘lib yoziladi: `user_id` va
-`employee_id`. Bu audit qatorlarida JSHSHIR, rasm va parol yo‘q. Lekin terminal bilan ishlash qatorlari
+Har bir qo‘shish, tahrir, uzaytirish va o‘chirish `storage/logs/laravel.log` ga `info` bo‘lib yoziladi (terminaldan
+o‘chmagan xodim — `warning`): `user_id` va `employee_id`. Bu audit qatorlarida JSHSHIR, rasm va parol yo‘q. Lekin terminal bilan ishlash qatorlari
 (`Hikvision: ...`) panel sinxronizatsiyasidagi kabi terminal xodim raqamini (`employee_no`, ya’ni JSHSHIR) yozadi.
 
 ## Sinash
@@ -460,9 +483,14 @@ php artisan test tests/Feature/Api/IntegrationEmployeeApiTest.php tests/Feature/
 
 ## Serverga chiqarganda
 
-1. `git pull` va `php artisan migrate --force` — `Integratsiya API` ruxsati yaratiladi.
-2. `npm run build` — rol formasi o‘zgargan.
+1. `git pull`, `composer install`, darhol `php artisan migrate --force` — `Integratsiya API` ruxsati va `device_removals`
+   jadvali yaratiladi. Bu jadvalsiz xodim terminalga yozilmaydi (`failed`), panelda o‘chirish ham xato beradi.
+2. `npm run build` — panel sahifalari o‘zgargan.
 3. `.env` ga `INTEGRATION_API_SCHEDULE_ID`, keyin `php artisan config:cache` va `php artisan route:cache` (kesh
    ishlatilsa).
 4. Panelda rol, foydalanuvchi (bo‘lim bilan) va terminallarni biriktiring (yuqoridagi “Sozlash”).
-5. API ni faqat HTTPS orqali yoki ichki tarmoqda oching: parol har so‘rovda ketadi.
+5. Cron’da `schedule:run` har daqiqa ishlasin: terminallarning onlayn holati shu orqali yangilanadi. `queue:work` kerak
+   emas.
+6. nginx: `client_max_body_size 2m;` (sukut 1 MB — katta rasm 413 qaytaradi) va terminal ko‘p bo‘lsa
+   `fastcgi_read_timeout 180s;` (sukut 60 soniya — 504).
+7. API ni faqat HTTPS orqali yoki ichki tarmoqda oching: token ham, parol ham sarlavhada ochiq ketadi.

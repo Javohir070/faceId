@@ -13,6 +13,7 @@ use App\Services\Hikvision\EmployeeSyncService;
 use App\Services\Hikvision\HikvisionUserService;
 use App\Services\RoleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -505,6 +506,58 @@ class IntegrationEmployeeApiTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    /** Odam terminalda yo'q bo'lsa, ba'zi terminallar o'chirishga xato qaytaradi: xodim bazada abadiy qolib ketmasin. */
+    public function test_terminalda_allaqachon_yoq_xodim_ochiriladi(): void
+    {
+        Http::fake([
+            '*UserInfo/Delete*' => Http::response('', 400),
+            '*UserInfo/Search*' => Http::response(['UserInfoSearch' => ['responseStatusStrg' => 'NO MATCH', 'totalMatches' => 0]]),
+        ]);
+        $xodim = $this->terminaldagiXodim();
+
+        $this->ochir($this->apiUser(), $xodim->card)
+            ->assertOk()
+            ->assertJsonPath('terminals.0.status', 'success');
+
+        $this->assertModelMissing($xodim);
+    }
+
+    /** Terminal “yo'q” deb aniq aytmasa, xodim bazada qoladi. */
+    public function test_terminal_tushunarsiz_javob_bersa_xodim_qoladi_502(): void
+    {
+        Http::fake(['*' => Http::response('', 400)]);
+        $xodim = $this->terminaldagiXodim();
+
+        $this->ochir($this->apiUser(), $xodim->card)
+            ->assertStatus(502)
+            ->assertJsonPath('terminals.0.message', 'Terminal xodimni o‘chirmadi');
+
+        $this->assertModelExists($xodim);
+    }
+
+    /** Terminal boshqa foydalanuvchiniki bo'lishi mumkin: uning manzili javobda chiqmasin. */
+    public function test_aloqa_xatosida_terminal_manzili_chiqmaydi(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Failed to connect to 192.168.77.9 port 80 after 5000 ms'));
+        $xodim = $this->terminaldagiXodim();
+
+        $javob = $this->ochir($this->apiUser(), $xodim->card)
+            ->assertStatus(502)
+            ->assertJsonPath('terminals.0.message', 'Terminal javob bermadi (cURL 28)');
+
+        $this->assertStringNotContainsString('192.168.77.9', $javob->getContent());
+        $this->assertModelExists($xodim);
+    }
+
+    /** Xodim boshqa foydalanuvchining terminaliga yozilgan. */
+    private function terminaldagiXodim(): Employee
+    {
+        $xodim = $this->mavjudXodim();
+        $xodim->devices()->attach(Device::factory()->create()->id, ['synced_at' => now()]);
+
+        return $xodim;
+    }
+
     public function test_terminalga_yozilmagan_xodim_ochiriladi(): void
     {
         $this->terminaldanOchirish(fn (): bool => throw new \LogicException('chaqirilmasligi kerak'));
@@ -554,13 +607,16 @@ class IntegrationEmployeeApiTest extends TestCase
             public array $chaqiriqlar = [];
         };
 
-        $this->partialMock(HikvisionUserService::class, fn (MockInterface $mock) => $mock
-            ->shouldReceive('deleteUser')
-            ->andReturnUsing(function (Device $device, string $jshshir) use ($ochirilgan, $natija): bool {
-                $ochirilgan->chaqiriqlar[] = [$device->id, $jshshir];
+        $this->partialMock(HikvisionUserService::class, function (MockInterface $mock) use ($ochirilgan, $natija): void {
+            $mock->shouldReceive('deleteUser')
+                ->andReturnUsing(function (Device $device, string $jshshir) use ($ochirilgan, $natija): bool {
+                    $ochirilgan->chaqiriqlar[] = [$device->id, $jshshir];
 
-                return $natija($device);
-            }));
+                    return $natija($device);
+                });
+            // O'chmagan odam hali terminalda turibdi.
+            $mock->shouldReceive('userExists')->andReturn(true);
+        });
 
         return $ochirilgan;
     }
