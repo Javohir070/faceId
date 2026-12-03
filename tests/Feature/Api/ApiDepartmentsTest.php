@@ -131,6 +131,27 @@ class ApiDepartmentsTest extends TestCase
             ->assertJsonValidationErrors('limit');
     }
 
+    /** `group_id` — bo'lim ichidagi guruh; boshqa bo'lim guruhi — 403. */
+    public function test_bolim_xodimlari_guruh_boyicha_filtrlanadi(): void
+    {
+        $bolim = Department::factory()->create();
+        $guruh = Group::factory()->create(['department_id' => $bolim->id]);
+        $guruhdagi = Employee::factory()->create(['department_id' => $bolim->id, 'group_id' => $guruh->id]);
+        Employee::factory()->create(['department_id' => $bolim->id, 'group_id' => null]);
+        $begonaGuruh = Group::factory()->create();
+        Employee::factory()->create(['department_id' => $begonaGuruh->department_id, 'group_id' => $begonaGuruh->id]);
+        $user = $this->apiUser($bolim->id);
+
+        $this->getJson(self::URL.'/'.$bolim->id.'?group_id='.$guruh->id, $this->basic($user))
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('employees.0.id', $guruhdagi->id);
+
+        $this->getJson(self::URL.'/'.$bolim->id.'?group_id='.$begonaGuruh->id, $this->basic($user))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
+    }
+
     /** Boshqa bo'lim — 403, xodim ma'lumoti yo'q; bunday bo'lim yo'q — 404. */
     public function test_boshqa_bolim_403_yoq_bolim_404(): void
     {

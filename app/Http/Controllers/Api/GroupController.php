@@ -58,7 +58,8 @@ class GroupController extends Controller
             return $this->xato('OTHER_DEPARTMENT', 'Bu guruh boshqa bo‘limniki: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
         }
 
-        // Super-admin uchun scope o'chiq — xodimlar guruh va uning bo'limi bo'yicha aniq filtrlanadi.
+        // Yo'ldagi {id} so'rovdagi `group_id` dan ustun. Super-admin uchun scope o'chiq — xodimlar guruh va uning
+        // bo'limi bo'yicha aniq filtrlanadi.
         $natija = $this->integration->listFiltered([
             ...$request->validated(),
             'department_id' => $guruh['department_id'],

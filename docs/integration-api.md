@@ -7,7 +7,7 @@ oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 | Amal | Manzil | Kimniki |
 |---|---|---|
 | [Xodim qo‘shish](#post-apiintegrationemployees--qoshish) | `POST /api/integration/employees` | o‘z bo‘limiga |
-| [Xodimlar ro‘yxati](#get-apiintegrationemployees--royxat) (`?status=expired` — muddati tugaganlar) | `GET /api/integration/employees` | o‘z bo‘limi |
+| [Xodimlar ro‘yxati](#get-apiintegrationemployees--royxat) (`?status=expired` — muddati tugaganlar, `?group_id=` — guruh) | `GET /api/integration/employees` | o‘z bo‘limi |
 | [Bitta xodim](#get-apiintegrationemployeesjshshir--bitta-xodim) (rasm bilan) | `GET /api/integration/employees/{jshshir}` | o‘z bo‘limi |
 | [Tahrirlash](#put-yoki-patch-apiintegrationemployeesjshshir--tahrirlash) | `PUT`/`PATCH /api/integration/employees/{jshshir}` | o‘z bo‘limi |
 | [Muddatni uzaytirish](#post-apiintegrationemployeesjshshirextend--muddatni-uzaytirish) | `POST /api/integration/employees/{jshshir}/extend` | o‘z bo‘limi |
@@ -117,6 +117,7 @@ bo‘yicha tartiblangan.
 | `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `32610883`). 100 belgigacha |
 | `status` | yo‘q | Amal qilish muddati holati: `expired`, `expiring`, `active`, `upcoming` (pastda). Boshqa qiymat — 422 |
 | `department_id` | yo‘q | Faqat shu bo‘lim xodimlari. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi id si, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan bo‘lim (bunday bo‘lim yo‘q — bo‘sh ro‘yxat). Son bo‘lmasa — 422 |
+| `group_id` | yo‘q | Faqat shu guruhda turgan xodimlar, ichki (bola) guruhlardagilarsiz. Guruh id sini `GET /api/groups` dan oling. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi guruhi, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan guruh. Bunday guruh yo‘q — bo‘sh ro‘yxat; son bo‘lmasa — 422 |
 | `limit` | yo‘q | Sukut 200, eng ko‘pi 1000 |
 | `page` | yo‘q | Sukut 1 |
 
@@ -140,10 +141,11 @@ Har xodim maydonlari `POST` javobidagi `employee` bilan bir xil. Hammasini olish
 - `active` — hozir amal qilmoqda (tugashiga yaqinlar ham kiradi);
 - `upcoming` — `valid_from` hali kelmagan.
 
-`search`, `limit`, `page` filtr bilan birga ishlaydi; `total` faqat filtrga mos xodimlarni sanaydi.
+Hamma filtrlar birga ishlaydi: xodim ularning hammasiga mos bo‘lishi kerak. `total` faqat mos xodimlarni sanaydi.
 
 ```bash
 curl -u "integratsiya@example.uz:<parol>" "https://<server>/api/integration/employees?status=expired&page=1"
+curl -u "integratsiya@example.uz:<parol>" "https://<server>/api/integration/employees?group_id=40"
 ```
 
 ## GET /api/integration/employees/{jshshir} — bitta xodim
@@ -297,7 +299,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/departments
 
 Bo‘lim ma’lumoti (ro‘yxatdagi maydonlar) va shu bo‘lim xodimlari — **faqat API foydalanuvchisining o‘z bo‘limi**
 uchun. Xodimlar qismi `GET /api/integration/employees` bilan aynan bir xil: o‘sha maydonlar (rasmsiz), `search`,
-`status`, `limit`, `page` parametrlari va 422 lar.
+`status`, `group_id`, `limit`, `page` parametrlari va 422 lar.
 
 ```bash
 curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/departments/13?status=expired&page=1"
@@ -343,7 +345,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups?departm
 
 Guruh ma’lumoti (ro‘yxatdagi maydonlar) va **shu guruhda turgan** xodimlar — ichki (bola) guruhlardagilarsiz,
 `employees_count` bilan bir xil. Xodimlar qismi `GET /api/integration/employees` bilan aynan bir xil: o‘sha maydonlar
-(rasmsiz), `search`, `status`, `limit`, `page` va 422 lar.
+(rasmsiz), `search`, `status`, `limit`, `page` va 422 lar. So‘rovdagi `group_id` e’tiborga olinmaydi.
 
 ```bash
 curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups/40?status=expired"
@@ -420,7 +422,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." https://<server>/api/devices/3
 Rolida `Integratsiya API` ruxsati bo‘lgan super-admin (bo‘limi bo‘lmasa ham) token yoki email + parol bilan hamma `GET`
 yo‘llarini ishlatadi va **butun tashkilotni** ko‘radi:
 
-- `GET /api/integration/employees` — hamma bo‘limlar xodimlari; `?department_id=13` — faqat shu bo‘lim;
+- `GET /api/integration/employees` — hamma bo‘limlar xodimlari; `?department_id=13` — faqat shu bo‘lim, `?group_id=40` — faqat shu guruh;
 - `GET /api/integration/employees/{jshshir}` — istalgan bo‘lim xodimi;
 - `GET /api/departments/{id}` — istalgan bo‘lim va faqat uning xodimlari;
 - `GET /api/groups/{id}` — istalgan guruh va uning xodimlari;
@@ -438,9 +440,9 @@ terminal cheklovlari ishlamaydi, xodim tizimdagi hamma terminallarga — boshqa 
 | 403 | `FORBIDDEN` | Rolida `Integratsiya API` ruxsati yo‘q |
 | 403 | `NO_DEPARTMENT` | Foydalanuvchiga bo‘lim biriktirilmagan |
 | 403 | `SUPER_ADMIN` | Super-admin bilan yozishga (`POST`, `PUT`/`PATCH`, `extend`, `DELETE`) urinilgan — yozadigan tizim uchun bo‘limli foydalanuvchi oching |
-| 403 | `OTHER_DEPARTMENT` | Bo‘limli foydalanuvchi boshqa bo‘limni so‘ragan: `GET /api/departments/{id}`, boshqa bo‘lim guruhi bilan `GET /api/groups/{id}` yoki ro‘yxatda `?department_id=` |
+| 403 | `OTHER_DEPARTMENT` | Bo‘limli foydalanuvchi boshqa bo‘limni so‘ragan: `GET /api/departments/{id}`, boshqa bo‘lim guruhi bilan `GET /api/groups/{id}`, ro‘yxatda `?department_id=` yoki `?group_id=` |
 | 404 | `NOT_FOUND` | Bu JSHSHIR li xodim yo‘q yoki boshqa bo‘limniki; `GET /api/departments/{id}` da bunday bo‘lim, `GET /api/groups/{id}` da bunday guruh yo‘q; `GET /api/devices/{id}` da terminal yo‘q yoki foydalanuvchiniki emas |
-| 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`/`department_id`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
+| 422 | — | Tekshiruv xatosi: ro‘yxatda noto‘g‘ri `limit`/`page`/`status`/`department_id`/`group_id`, guruhlarda son bo‘lmagan `department_id`, uzaytirishda o‘tgan `valid_to` ham (Laravel’ning `{"message", "errors"}` shakli, o‘zbekcha) |
 | 404, 405 | — | Manzil yoki metod noto‘g‘ri (masalan JSHSHIR o‘rnida harf). Laravel’ning o‘z javobi; JSON kelishi uchun `Accept: application/json` yuboring |
 | 413 | — | So‘rov katta: javob nginx’dan, JSON emas ([serverga chiqarganda](#serverga-chiqarganda)) |
 | 429 | `TOO_MANY_ATTEMPTS` | Ko‘p xato parol ([api-auth.md](api-auth.md)) |

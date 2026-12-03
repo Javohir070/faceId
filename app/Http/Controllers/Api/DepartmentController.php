@@ -36,7 +36,7 @@ class DepartmentController extends Controller
 
     /**
      * Bo'lim va uning xodimlari — faqat foydalanuvchining o'z bo'limi. Xodimlar `GET /api/integration/employees`
-     * bilan bir xil: `search`, `status`, `limit`, `page`, rasmsiz.
+     * bilan bir xil: `search`, `status`, `group_id`, `limit`, `page`, rasmsiz.
      */
     public function show(ListIntegrationEmployeesRequest $request, int $id): JsonResponse
     {
@@ -48,6 +48,10 @@ class DepartmentController extends Controller
 
         if ($request->isOtherDepartment($id)) {
             return $this->xato('OTHER_DEPARTMENT', 'Bu bo‘lim xodimlari sizga ko‘rinmaydi: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
+        }
+
+        if ($request->isOtherDepartmentGroup()) {
+            return $this->xato('OTHER_DEPARTMENT', 'Bu guruh boshqa bo‘limniki: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
         }
 
         // Yo'ldagi {id} ustun: super-admin uchun scope o'chiq, xodimlar aniq shu bo'lim bo'yicha filtrlanadi.

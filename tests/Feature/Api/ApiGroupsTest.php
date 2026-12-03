@@ -90,6 +90,18 @@ class ApiGroupsTest extends TestCase
             ->assertJsonPath('has_more', true);
     }
 
+    /** Yo'ldagi guruh ustun: so'rovdagi `group_id` uni almashtira olmaydi. */
+    public function test_sorovdagi_group_id_yoldagi_guruhni_almashtirmaydi(): void
+    {
+        [$agentlik, , $boshqarma, , $kassa] = $this->tuzilma();
+
+        $this->getJson(self::URL.'/'.$boshqarma->id.'?group_id='.$kassa->id, $this->basic($this->apiUser($agentlik->id)))
+            ->assertOk()
+            ->assertJsonPath('group.id', $boshqarma->id)
+            ->assertJsonPath('total', 2)
+            ->assertJsonPath('employees.0.group_id', $boshqarma->id);
+    }
+
     /** Boshqa bo'lim guruhi — 403, xodim ma'lumoti yo'q; bunday guruh yo'q — 404. */
     public function test_boshqa_bolim_guruhi_403_yoq_guruh_404(): void
     {

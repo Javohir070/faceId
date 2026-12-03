@@ -79,9 +79,7 @@ class IntegrationEmployeeService
     /**
      * `list()` — ListIntegrationEmployeesRequest::validated() dan (sukut qiymatlari bilan).
      *
-     * `group_id` so'rovdan kelmaydi (qoidalarda yo'q) — faqat `GET /api/groups/{id}` o'zi qo'yadi.
-     *
-     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null, department_id?: int|string|null, group_id?: int|null}  $filtr
+     * @param  array{search?: ?string, status?: ?string, limit?: int|string|null, page?: int|string|null, department_id?: int|string|null, group_id?: int|string|null}  $filtr
      * @return array{total: int, page: int, limit: int, has_more: bool, items: list<array<string, mixed>>}
      */
     public function listFiltered(array $filtr): array

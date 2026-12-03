@@ -757,6 +757,71 @@ class IntegrationEmployeeApiTest extends TestCase
             ->assertJsonValidationErrors('department_id');
     }
 
+    /** `group_id` — faqat shu guruhda turgan xodimlar (ichki guruhlarnikisiz), boshqa filtrlar bilan birga. */
+    public function test_royxat_guruh_boyicha_filtrlanadi(): void
+    {
+        $this->terminalYozilmasin();
+        $guruh = Group::factory()->create(['department_id' => $this->bolim->id]);
+        $ichki = Group::factory()->create(['department_id' => $this->bolim->id, 'parent_id' => $guruh->id]);
+        $aliyev = Employee::factory()->create(['name' => 'Aliyev Bobur', 'department_id' => $this->bolim->id, 'group_id' => $guruh->id]);
+        $karimov = Employee::factory()->create(['name' => 'Karimov Sardor', 'department_id' => $this->bolim->id, 'group_id' => $guruh->id]);
+        Employee::factory()->create(['name' => 'Aliyev Ichki', 'department_id' => $this->bolim->id, 'group_id' => $ichki->id]);
+        Employee::factory()->create(['name' => 'Aliyev Guruhsiz', 'department_id' => $this->bolim->id, 'group_id' => null]);
+        $user = $this->apiUser();
+
+        $javob = $this->royxat($user, '?group_id='.$guruh->id)->assertOk()->assertJsonPath('total', 2);
+        $this->assertSame([$aliyev->id, $karimov->id], array_column($javob->json('employees'), 'id'));
+
+        $this->royxat($user, '?group_id='.$guruh->id.'&search=Aliyev')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('employees.0.id', $aliyev->id);
+        $this->royxat($user, '?group_id='.$guruh->id.'&limit=1')
+            ->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('total', 2)
+            ->assertJsonPath('has_more', true);
+
+        $this->royxat($user, '?group_id=')->assertOk()->assertJsonPath('total', 4);
+        $this->royxat($user, '?group_id=999999')->assertOk()->assertJsonPath('total', 0);
+        $this->royxat($user, '?group_id=abc')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('group_id');
+    }
+
+    /** Boshqa bo'lim guruhi — `GET /api/groups/{id}` dagidek 403, xodim ma'lumoti yo'q. */
+    public function test_royxatda_boshqa_bolim_guruhi_403(): void
+    {
+        $this->terminalYozilmasin();
+        $begonaGuruh = Group::factory()->create(['department_id' => Department::factory()->create()->id]);
+        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $begonaGuruh->department_id, 'group_id' => $begonaGuruh->id]);
+
+        $javob = $this->royxat($this->apiUser(), '?group_id='.$begonaGuruh->id)
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
+
+        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+    }
+
+    public function test_super_admin_istalgan_guruh_boyicha_filtrlaydi(): void
+    {
+        $this->terminalYozilmasin();
+        $this->mavjudXodim();
+        $guruh = Group::factory()->create(['department_id' => Department::factory()->create()->id]);
+        $begona = Employee::factory()->create(['department_id' => $guruh->department_id, 'group_id' => $guruh->id]);
+        $admin = $this->superAdmin();
+
+        $this->royxat($admin, '?group_id='.$guruh->id)
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('employees.0.id', $begona->id);
+
+        // Guruh boshqa bo'limniki: ikkala shart birga bajarilmaydi.
+        $this->royxat($admin, '?group_id='.$guruh->id.'&department_id='.$this->bolim->id)
+            ->assertOk()
+            ->assertJsonPath('total', 0);
+    }
+
     /** Super-admin faqat o'qiydi: hech bir yozish yo'lidan o'tmaydi (hamma terminallarga yozilib ketardi). */
     public function test_super_admin_yoza_olmaydi(): void
     {

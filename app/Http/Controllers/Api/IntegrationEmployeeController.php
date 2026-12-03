@@ -27,7 +27,8 @@ class IntegrationEmployeeController extends Controller
 
     /**
      * Foydalanuvchi bo'limi xodimlari. `search` — FISH yoki JSHSHIR ichida; `status` — amal qilish muddati holati
-     * (`expired` — muddati tugaganlar, `expiring` — tugashiga yaqin, `active`, `upcoming`); sahifalanadi.
+     * (`expired` — muddati tugaganlar, `expiring` — tugashiga yaqin, `active`, `upcoming`); `group_id` — shu guruhda
+     * turganlar; sahifalanadi.
      */
     public function index(ListIntegrationEmployeesRequest $request): JsonResponse
     {
@@ -35,6 +36,10 @@ class IntegrationEmployeeController extends Controller
 
         if (isset($filtr['department_id']) && $request->isOtherDepartment((int) $filtr['department_id'])) {
             return $this->xato('OTHER_DEPARTMENT', 'Bu bo‘lim xodimlari sizga ko‘rinmaydi: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
+        }
+
+        if ($request->isOtherDepartmentGroup()) {
+            return $this->xato('OTHER_DEPARTMENT', 'Bu guruh boshqa bo‘limniki: faqat o‘z bo‘limingiz xodimlari beriladi.', 403);
         }
 
         $natija = $this->integration->listFiltered($filtr);
