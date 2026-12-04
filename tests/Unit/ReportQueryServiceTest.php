@@ -268,4 +268,54 @@ class ReportQueryServiceTest extends TestCase
         $this->assertSame('04:00:00', $page->items()[0]['2026-08-05']);
         $this->assertSame('12:00:00', $page->items()[0]['total']);
     }
+
+    #[Test]
+    public function night_shift_punches_belong_to_the_evening_work_date(): void
+    {
+        $department = Department::factory()->create();
+        $schedule = Schedule::factory()->create(['enter_time' => '22:00', 'exit_time' => '06:00']);
+        $employee = Employee::factory()->create([
+            'department_id' => $department->id,
+            'schedule_id' => $schedule->id,
+            'name' => 'Night Emp',
+        ]);
+        $device = Device::factory()->create();
+
+        // Bir smenada ikki kirish va ikki chiqish: birinchi kirish va oxirgi chiqish olinadi.
+        foreach ([
+            ['entry', '2026-08-04 22:30:00'],
+            ['entry', '2026-08-04 23:10:00'],
+            ['exit', '2026-08-05 02:00:00'],
+            ['exit', '2026-08-05 05:00:00'],
+        ] as [$type, $at]) {
+            Report::factory()->forEmployee($employee)->forDevice($device)->{$type}()->create(['occurred_at' => $at]);
+        }
+
+        $service = app(ReportQueryService::class);
+        $range = ['date_from' => '2026-08-04 00:00:00', 'date_to' => '2026-08-05 23:59:59'];
+
+        $late = $service->paginate(['type' => AttendanceReportType::Late->value, ...$range], 25)->items();
+        $this->assertCount(1, $late);
+        $this->assertSame('2026-08-04', $late[0]['date']);
+        $this->assertSame('22:30:00', $late[0]['time']);
+        $this->assertSame('00:30:00', $late[0]['late']);
+
+        $early = $service->paginate(['type' => AttendanceReportType::LeftEarly->value, ...$range], 25)->items();
+        $this->assertCount(1, $early);
+        $this->assertSame('2026-08-04', $early[0]['date']);
+        $this->assertSame('05:00:00', $early[0]['time']);
+        $this->assertSame('01:00:00', $early[0]['early']);
+
+        $individual = $service->paginate(['type' => AttendanceReportType::Individual->value, ...$range], 25)->items();
+        $this->assertCount(1, $individual);
+        $this->assertSame('2026-08-04', $individual[0]['date']);
+        $this->assertSame('2026-08-04 22:30:00', $individual[0]['check_in']);
+        $this->assertSame('2026-08-05 05:00:00', $individual[0]['check_out']);
+
+        $workTime = $service->paginate(['type' => AttendanceReportType::WorkTime->value, ...$range], 25)->items();
+        $this->assertCount(1, $workTime);
+        $this->assertSame('06:30:00', $workTime[0]['2026-08-04']);
+        $this->assertSame('—', $workTime[0]['2026-08-05']);
+        $this->assertSame('06:30:00', $workTime[0]['total']);
+    }
 }

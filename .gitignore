@@ -23,3 +23,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .impeccable/config.local.json
+
+# Claude Code worktree papkalari (lokal)
+/.claude/worktrees/

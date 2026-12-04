@@ -78,21 +78,14 @@ class ReportService
 
     private function resolveEmployee(AccessControllerEvent $event): ?Employee
     {
+        // Har event uchun ishlaydi: faqat xodimning o‘zi kerak (department_id ustuni), bo‘lim yuklanmaydi.
         $employee = $event->employee()->withoutGlobalScopes()->first();
 
-        if ($employee !== null) {
-            return $employee->loadMissing('department');
+        if ($employee !== null || ! $event->card_no) {
+            return $employee;
         }
 
-        if ($event->card_no) {
-            $employee = Employee::query()->withoutGlobalScopes()->where('card', $event->card_no)->first();
-
-            if ($employee !== null) {
-                return $employee->loadMissing('department');
-            }
-        }
-
-        return null;
+        return Employee::query()->withoutGlobalScopes()->where('card', $event->card_no)->first();
     }
 
     private function resolveDevice(AccessControllerEvent $event): ?Device

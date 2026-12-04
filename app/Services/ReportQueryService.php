@@ -11,6 +11,7 @@ use App\Services\Reports\AttendanceCalculator;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
@@ -195,30 +196,19 @@ class ReportQueryService
      */
     private function buildLateRows(array $filters): Collection
     {
-        $reports = $this->scheduledPunchReports($filters, Report::TYPE_ENTRY);
-        $notes = $this->notesByEmployeeDate($reports->pluck('employee_id')->filter()->all(), NoteType::CameLate);
+        $groups = $this->scheduledPunchGroups($filters, Report::TYPE_ENTRY);
+        $notes = $this->notesForGroups($groups, NoteType::CameLate);
         $rows = collect();
 
-        foreach ($this->groupPunchesByEmployeeWorkDate($reports) as $group) {
-            /** @var Report $first */
-            $first = $group['first'];
-            $employee = $first->employee;
-            $schedule = $employee?->schedule;
-            if ($employee === null || $schedule === null) {
-                continue;
+        foreach ($groups as $group) {
+            $employee = $group['employee'];
+            $schedule = $group['schedule'];
+            $first = $this->moment($group['first']);
+
+            $late = $this->calculator->lateSeconds($first, $schedule['enter'], $schedule['night']);
+            if ($late <= max(0, $schedule['grace']) * 60) {
+                continue; // AttendanceCalculator::isLate() bilan bir xil: ruxsat faqat chegara.
             }
-
-            $night = $this->calculator->isNightShift(
-                (string) $schedule->enter_time?->format('H:i:s'),
-                (string) $schedule->exit_time?->format('H:i:s'),
-            );
-            $enter = (string) $schedule->enter_time?->format('H:i:s');
-
-            if (! $this->calculator->isLate($first->occurred_at, $enter, $night, (int) $schedule->late_grace_minutes)) {
-                continue;
-            }
-
-            $late = $this->calculator->lateSeconds($first->occurred_at, $enter, $night);
 
             $date = $group['date'];
             $rows->push([
@@ -226,7 +216,7 @@ class ReportQueryService
                 'group_name' => $employee->group?->name,
                 'position' => $employee->position,
                 'date' => $date,
-                'time' => $first->occurred_at?->format('H:i:s'),
+                'time' => $first->format('H:i:s'),
                 'late' => $this->formatDuration($late),
                 'reason' => $notes[$employee->id.'|'.$date] ?? null,
             ]);
@@ -241,29 +231,16 @@ class ReportQueryService
      */
     private function buildLeftEarlyRows(array $filters): Collection
     {
-        $reports = $this->scheduledPunchReports($filters, Report::TYPE_EXIT);
-        $notes = $this->notesByEmployeeDate($reports->pluck('employee_id')->filter()->all(), NoteType::LeftEarly);
+        $groups = $this->scheduledPunchGroups($filters, Report::TYPE_EXIT);
+        $notes = $this->notesForGroups($groups, NoteType::LeftEarly);
         $rows = collect();
 
-        foreach ($this->groupPunchesByEmployeeWorkDate($reports) as $group) {
-            /** @var Report $last */
-            $last = $group['last'];
-            $employee = $last->employee;
-            $schedule = $employee?->schedule;
-            if ($employee === null || $schedule === null) {
-                continue;
-            }
+        foreach ($groups as $group) {
+            $employee = $group['employee'];
+            $schedule = $group['schedule'];
+            $last = $this->moment($group['last']);
 
-            $night = $this->calculator->isNightShift(
-                (string) $schedule->enter_time?->format('H:i:s'),
-                (string) $schedule->exit_time?->format('H:i:s'),
-            );
-            $early = $this->calculator->earlySeconds(
-                $last->occurred_at,
-                (string) $schedule->exit_time?->format('H:i:s'),
-                $night,
-            );
-
+            $early = $this->calculator->earlySeconds($last, $schedule['exit'], $schedule['night']);
             if ($early <= 0) {
                 continue;
             }
@@ -274,7 +251,7 @@ class ReportQueryService
                 'group_name' => $employee->group?->name,
                 'position' => $employee->position,
                 'date' => $date,
-                'time' => $last->occurred_at?->format('H:i:s'),
+                'time' => $last->format('H:i:s'),
                 'early' => $this->formatDuration($early),
                 'reason' => $notes[$employee->id.'|'.$date] ?? null,
             ]);
@@ -321,7 +298,7 @@ class ReportQueryService
         [$from, $to] = $this->resolveDateBounds($filters, AttendanceReportType::Absent);
         $employees = $this->filteredEmployees($filters);
         $punchedDates = $this->employeePunchDates($filters, $from, $to);
-        $notes = $this->notesByEmployeeDate($employees->pluck('id')->all(), NoteType::Absent);
+        $notes = $this->notesByEmployeeDate($employees->pluck('id')->all(), NoteType::Absent, $from->toDateString(), $to->toDateString());
         $rows = collect();
 
         foreach ($this->eachDate($from, $to) as $date) {
@@ -349,26 +326,18 @@ class ReportQueryService
      */
     private function buildIndividualRows(array $filters): Collection
     {
-        $reports = $this->scheduledPunchReports($filters, null);
         $rows = collect();
 
-        foreach ($this->groupPunchesByEmployeeWorkDate($reports) as $group) {
-            /** @var Report $firstEntry */
-            $firstEntry = $group['first_entry'];
-            /** @var Report|null $lastExit */
-            $lastExit = $group['last_exit'];
-            $employee = ($firstEntry ?? $lastExit)?->employee;
-            if ($employee === null) {
-                continue;
-            }
+        foreach ($this->scheduledPunchGroups($filters, null) as $group) {
+            $employee = $group['employee'];
 
             $rows->push([
                 'employee_name' => $employee->name,
                 'group_name' => $employee->group?->name,
                 'position' => $employee->position,
                 'date' => $group['date'],
-                'check_in' => $firstEntry?->occurred_at?->format('Y-m-d H:i:s') ?? '—',
-                'check_out' => $lastExit?->occurred_at?->format('Y-m-d H:i:s') ?? '—',
+                'check_in' => $group['first_entry'] !== null ? date('Y-m-d H:i:s', $group['first_entry']) : '—',
+                'check_out' => $group['last_exit'] !== null ? date('Y-m-d H:i:s', $group['last_exit']) : '—',
             ]);
         }
 
@@ -383,19 +352,14 @@ class ReportQueryService
     {
         [$from, $to] = $this->resolveDateBounds($filters, AttendanceReportType::WorkTime);
         $dates = $this->eachDate($from, $to);
-        $reports = $this->scheduledPunchReports($filters, null);
-        $grouped = $this->groupPunchesByEmployeeWorkDate($reports);
 
         /** @var array<int, array<string, mixed>> $byEmployee */
         $byEmployee = [];
 
-        foreach ($grouped as $group) {
-            $employee = ($group['first_entry'] ?? $group['last_exit'])?->employee;
-            if ($employee === null) {
-                continue;
-            }
-
+        foreach ($this->scheduledPunchGroups($filters, null) as $group) {
+            $employee = $group['employee'];
             $id = $employee->id;
+
             if (! isset($byEmployee[$id])) {
                 $byEmployee[$id] = [
                     'employee_name' => $employee->name,
@@ -408,10 +372,10 @@ class ReportQueryService
                 }
             }
 
-            $seconds = $this->calculator->workedSeconds(
-                $group['first_entry']?->occurred_at,
-                $group['last_exit']?->occurred_at,
-            );
+            // AttendanceCalculator::workedSeconds() bilan bir xil, timestamplar bilan.
+            $seconds = $group['first_entry'] !== null && $group['last_exit'] !== null
+                ? max(0, $group['last_exit'] - $group['first_entry'])
+                : 0;
             $date = $group['date'];
             if (array_key_exists($date, $byEmployee[$id])) {
                 $byEmployee[$id][$date] = $seconds > 0 ? $this->formatDuration($seconds) : '—';
@@ -431,16 +395,34 @@ class ReportQueryService
     }
 
     /**
+     * Jadvalli xodimlarning o‘tishlari xodim va ish kuni (tungi smenada 12 soat siljitilgan) bo‘yicha.
+     * Har kun uchun faqat birinchi va oxirgi o‘tish, birinchi kirish va oxirgi chiqish (timestamp) saqlanadi;
+     * yozuvlar bazadan oqim bilan o‘qiladi, Report modeli yaratilmaydi — oylik hisobot minglab xodimda yuz minglab qator.
+     *
      * @param  array<string, mixed>  $filters
-     * @return Collection<int, Report>
+     * @return list<array{
+     *     employee_id: int,
+     *     employee: Employee,
+     *     schedule: array{enter: string, exit: string, night: bool, grace: int},
+     *     date: string,
+     *     first: int,
+     *     last: int,
+     *     first_entry: ?int,
+     *     last_exit: ?int,
+     * }>
      */
-    private function scheduledPunchReports(array $filters, ?int $punchType): Collection
+    private function scheduledPunchGroups(array $filters, ?int $punchType): array
     {
+        $employees = $this->scheduledEmployees($filters);
+        if ($employees->isEmpty()) {
+            return [];
+        }
+
+        $schedules = $employees->map(fn (Employee $employee): array => $this->scheduleInfo($employee))->all();
+
         $query = Report::query()
-            ->with(['employee.group:id,name', 'employee.schedule'])
             ->whereNotNull('employee_id')
-            ->whereHas('employee', fn (Builder $q) => $q->whereNotNull('schedule_id'))
-            ->orderBy('occurred_at');
+            ->whereHas('employee', fn (Builder $q) => $q->whereNotNull('schedule_id'));
 
         $this->applyCommonReportFilters($query, $filters);
 
@@ -448,54 +430,101 @@ class ReportQueryService
             $query->where('type', $punchType);
         }
 
-        return $query->get();
-    }
+        $rows = $query->toBase()
+            ->select(['reports.employee_id', 'reports.type', 'reports.occurred_at'])
+            ->orderBy('reports.occurred_at')
+            ->orderBy('reports.id')
+            ->cursor();
 
-    /**
-     * @param  Collection<int, Report>  $reports
-     * @return list<array{date: string, first: Report, last: Report, first_entry: ?Report, last_exit: ?Report}>
-     */
-    private function groupPunchesByEmployeeWorkDate(Collection $reports): array
-    {
-        /** @var array<string, array{date: string, punches: list<Report>}> $buckets */
+        /** @var array<string, array{employee_id: int, date: string, first: int, last: int, first_entry: ?int, last_exit: ?int}> $buckets */
         $buckets = [];
 
-        foreach ($reports as $report) {
-            $employee = $report->employee;
-            $schedule = $employee?->schedule;
-            if ($employee === null || $schedule === null || $report->occurred_at === null) {
+        foreach ($rows as $row) {
+            $employeeId = (int) $row->employee_id;
+            if (! isset($schedules[$employeeId]) || $row->occurred_at === null) {
                 continue;
             }
 
-            $night = $this->calculator->isNightShift(
-                (string) $schedule->enter_time?->format('H:i:s'),
-                (string) $schedule->exit_time?->format('H:i:s'),
-            );
-            $date = $this->calculator->workDate($report->occurred_at, $night);
-            $key = $employee->id.'|'.$date;
+            $timestamp = (int) strtotime((string) $row->occurred_at);
+            // AttendanceCalculator::workDate() bilan bir xil: tungi smenada vaqt 12 soat orqaga suriladi.
+            $date = date('Y-m-d', $schedules[$employeeId]['night'] ? $timestamp - 43200 : $timestamp);
+            $key = $employeeId.'|'.$date;
+            $type = (int) $row->type;
 
-            if (! isset($buckets[$key])) {
-                $buckets[$key] = ['date' => $date, 'punches' => []];
+            $bucket = $buckets[$key] ?? [
+                'employee_id' => $employeeId,
+                'date' => $date,
+                'first' => $timestamp,
+                'last' => $timestamp,
+                'first_entry' => null,
+                'last_exit' => null,
+            ];
+            $bucket['last'] = $timestamp;
+            if ($type === Report::TYPE_ENTRY) {
+                $bucket['first_entry'] ??= $timestamp;
+            } elseif ($type === Report::TYPE_EXIT) {
+                $bucket['last_exit'] = $timestamp;
             }
-            $buckets[$key]['punches'][] = $report;
+            $buckets[$key] = $bucket;
         }
 
         $groups = [];
         foreach ($buckets as $bucket) {
-            $punches = $bucket['punches'];
-            $entries = array_values(array_filter($punches, fn (Report $r) => $r->type === Report::TYPE_ENTRY));
-            $exits = array_values(array_filter($punches, fn (Report $r) => $r->type === Report::TYPE_EXIT));
-
-            $groups[] = [
-                'date' => $bucket['date'],
-                'first' => $punches[0],
-                'last' => $punches[array_key_last($punches)],
-                'first_entry' => $entries[0] ?? null,
-                'last_exit' => $exits === [] ? null : $exits[array_key_last($exits)],
-            ];
+            $bucket['employee'] = $employees[$bucket['employee_id']];
+            $bucket['schedule'] = $schedules[$bucket['employee_id']];
+            $groups[] = $bucket;
         }
 
         return $groups;
+    }
+
+    /** Timestamp → ilova vaqt zonasidagi Carbon (Report::occurred_at kabi). Faqat kerak bo‘lgan joyda yaratiladi. */
+    private function moment(int $timestamp): Carbon
+    {
+        return Carbon::createFromTimestamp($timestamp, date_default_timezone_get());
+    }
+
+    /**
+     * Jadvali bor, foydalanuvchiga ko‘rinadigan xodimlar (id bo‘yicha). Bo‘lim va guruh filtrlari
+     * o‘tishlar so‘rovida qo‘llanadi — bu yerda faqat nomi, guruhi va jadvali uchun.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return EloquentCollection<int, Employee>
+     */
+    private function scheduledEmployees(array $filters): EloquentCollection
+    {
+        $query = Employee::query()
+            ->select(['id', 'name', 'position', 'group_id', 'schedule_id'])
+            ->with(['group:id,name', 'schedule'])
+            ->whereNotNull('schedule_id');
+
+        if (! empty($filters['employee_id'])) {
+            $query->where('id', $filters['employee_id']);
+        }
+        if (! empty($filters['schedule_id'])) {
+            $query->where('schedule_id', $filters['schedule_id']);
+        }
+
+        return $query->get()
+            ->filter(fn (Employee $employee): bool => $employee->schedule !== null)
+            ->keyBy('id');
+    }
+
+    /**
+     * @return array{enter: string, exit: string, night: bool, grace: int}
+     */
+    private function scheduleInfo(Employee $employee): array
+    {
+        $schedule = $employee->schedule;
+        $enter = (string) $schedule?->enter_time?->format('H:i:s');
+        $exit = (string) $schedule?->exit_time?->format('H:i:s');
+
+        return [
+            'enter' => $enter,
+            'exit' => $exit,
+            'night' => $this->calculator->isNightShift($enter, $exit),
+            'grace' => (int) $schedule?->late_grace_minutes,
+        ];
     }
 
     /**
@@ -550,31 +579,58 @@ class ReportQueryService
             'date_to' => $to->format('Y-m-d H:i:s'),
         ]));
 
+        // Faqat (xodim, sana) juftlari kerak: model yaratilmaydi, sana qatorning o‘zidan olinadi.
         $map = [];
-        foreach ($query->get(['employee_id', 'occurred_at']) as $report) {
+        foreach ($query->toBase()->select(['reports.employee_id', 'reports.occurred_at'])->cursor() as $report) {
             if ($report->employee_id === null || $report->occurred_at === null) {
                 continue;
             }
-            $date = $report->occurred_at->toDateString();
-            $map[$report->employee_id][$date] = true;
+            $map[(int) $report->employee_id][substr((string) $report->occurred_at, 0, 10)] = true;
         }
 
         return $map;
     }
 
     /**
+     * @param  list<array{employee: Employee, date: string}>  $groups
+     * @return array<string, string>
+     */
+    private function notesForGroups(array $groups, NoteType $type): array
+    {
+        if ($groups === []) {
+            return [];
+        }
+
+        $dates = array_column($groups, 'date');
+
+        return $this->notesByEmployeeDate(
+            array_map(fn (array $group): int => $group['employee']->id, $groups),
+            $type,
+            min($dates),
+            max($dates),
+        );
+    }
+
+    /**
      * @param  list<int>  $employeeIds
      * @return array<string, string>
      */
-    private function notesByEmployeeDate(array $employeeIds, NoteType $type): array
+    private function notesByEmployeeDate(array $employeeIds, NoteType $type, string $fromDate, string $toDate): array
     {
         $employeeIds = array_values(array_unique(array_filter($employeeIds)));
         if ($employeeIds === []) {
             return [];
         }
 
+        $notes = Note::query()
+            ->whereIn('employee_id', $employeeIds)
+            ->where('type', $type)
+            ->whereDate('dt', '>=', $fromDate)
+            ->whereDate('dt', '<=', $toDate)
+            ->get(['employee_id', 'dt', 'note']);
+
         $map = [];
-        foreach (Note::query()->whereIn('employee_id', $employeeIds)->where('type', $type)->get() as $note) {
+        foreach ($notes as $note) {
             $map[$note->employee_id.'|'.$note->dt?->toDateString()] = (string) $note->note;
         }
 

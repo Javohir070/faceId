@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Interfaces\CategoryRepositoryInterface;
 use App\Interfaces\DeviceRepositoryInterface;
 use App\Models\Device;
+use App\Models\Employee;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,20 @@ class DeviceService
 
     public function loadForShow(Device $device): Device
     {
-        return $this->deviceRepository->loadRelations($device, ['category', 'owner', 'employees.department']);
+        return $this->deviceRepository->loadRelations($device, ['category', 'owner']);
+    }
+
+    /**
+     * Qurilmaga biriktirilgan xodimlar (foydalanuvchiga ko‘rinadiganlari). Qurilma sahifasida alohida prop:
+     * sahifa har 10 soniyada faqat holatni yangilaydi, minglab qatorlik ro‘yxat har safar qayta yig‘ilmaydi.
+     *
+     * @return Collection<int, Employee>
+     */
+    public function employeesForShow(Device $device): Collection
+    {
+        return $device->employees()
+            ->with('department:id,name')
+            ->get(['employees.id', 'employees.name', 'employees.card', 'employees.department_id']);
     }
 
     public function loadForEdit(Device $device): Device

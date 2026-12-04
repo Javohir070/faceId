@@ -2,11 +2,6 @@
 
 namespace App\Services\Hikvision;
 
-use App\Jobs\Hikvision\ClearDeviceUsersJob;
-use App\Jobs\Hikvision\RemoveHikvisionUsersJob;
-use App\Jobs\Hikvision\SyncDeviceEmployeesJob;
-use App\Jobs\Hikvision\SyncEmployeeJob;
-use App\Jobs\Hikvision\TransferEmployeesJob;
 use App\Models\Device;
 use App\Models\DeviceRemoval;
 use App\Models\Employee;
@@ -28,62 +23,6 @@ class EmployeeSyncService
         private readonly HikvisionUserService $userService,
         private readonly DeviceRemovalService $removals,
     ) {}
-
-    /**
-     * @param  list<int>  $deviceIds
-     * @param  list<int>  $employeeIds
-     */
-    public function queueTransfer(array $deviceIds, array $employeeIds): void
-    {
-        TransferEmployeesJob::dispatch($deviceIds, $employeeIds);
-    }
-
-    public function queueSyncEmployee(Employee $employee, ?Device $device = null): void
-    {
-        SyncEmployeeJob::dispatch(
-            $employee->id,
-            $device !== null ? [$device->id] : null,
-        );
-    }
-
-    public function queueSyncAllEmployees(Device $device): void
-    {
-        SyncDeviceEmployeesJob::dispatch($device->id);
-    }
-
-    /**
-     * @param  list<int>  $deviceIds
-     */
-    public function queueRemoveFromDevices(Employee $employee, array $deviceIds): void
-    {
-        if ($deviceIds === []) {
-            return;
-        }
-
-        RemoveHikvisionUsersJob::dispatch($employee->card, $deviceIds, $employee->id);
-    }
-
-    /**
-     * @param  list<int>  $employeeIds
-     */
-    public function queueRemoveEmployeesFromDevice(Device $device, array $employeeIds): void
-    {
-        if ($employeeIds === []) {
-            return;
-        }
-
-        $employees = Employee::query()
-            ->whereIn('id', $employeeIds)
-            ->whereHas(
-                'devices',
-                fn ($query) => $query->where('devices.id', $device->id),
-            )
-            ->get(['id', 'card']);
-
-        foreach ($employees as $employee) {
-            $this->queueRemoveFromDevices($employee, [$device->id]);
-        }
-    }
 
     /**
      * @param  list<int>  $employeeIds
@@ -113,11 +52,6 @@ class EmployeeSyncService
         }
 
         return ['success' => $success, 'failed' => $failed];
-    }
-
-    public function queueClearDeviceUsers(Device $device): void
-    {
-        ClearDeviceUsersJob::dispatch($device->id);
     }
 
     /**
@@ -284,17 +218,6 @@ class EmployeeSyncService
         }
     }
 
-    public function removeEmployee(Employee $employee, ?Device $device = null): void
-    {
-        if ($device !== null) {
-            $this->removeFromDevices($employee, [$device->id]);
-
-            return;
-        }
-
-        $this->removeFromDevices($employee, $employee->devices()->pluck('devices.id')->all());
-    }
-
     /**
      * Foydalanuvchi tanlagan terminallardan olib tashlash. AssignedDevicesScope saqlanadi: kirgan foydalanuvchiga
      * biriktirilmagan terminal id’si (soxta so‘rov) jim tushib qoladi — terminallar boshqa tizimlar bilan umumiy.
@@ -441,14 +364,6 @@ class EmployeeSyncService
         ]);
 
         return compact('success', 'failed', 'skipped');
-    }
-
-    public function removeFace(Employee $employee, ?Device $device = null): void
-    {
-        $this->removeCardFacesFromDevices(
-            $employee->card,
-            $this->resolveDevices($employee, $device)->pluck('id')->all(),
-        );
     }
 
     /**

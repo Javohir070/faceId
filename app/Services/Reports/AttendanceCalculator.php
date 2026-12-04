@@ -25,9 +25,8 @@ class AttendanceCalculator
 
     public function lateSeconds(Carbon $firstEntry, string $enterTime, bool $nightShift): int
     {
-        $actual = $nightShift ? $this->shiftMoment($firstEntry) : $firstEntry->copy();
-        $scheduled = $this->scheduledMomentOnSameDay($actual, $enterTime, $nightShift);
-        $diff = $actual->getTimestamp() - $scheduled->getTimestamp();
+        $actual = $nightShift ? $this->shiftMoment($firstEntry) : $firstEntry;
+        $diff = $actual->getTimestamp() - $this->scheduledTimestampOnSameDay($actual, $enterTime, $nightShift);
 
         return $diff > 0 ? $diff : 0;
     }
@@ -43,9 +42,8 @@ class AttendanceCalculator
 
     public function earlySeconds(Carbon $lastExit, string $exitTime, bool $nightShift): int
     {
-        $actual = $nightShift ? $this->shiftMoment($lastExit) : $lastExit->copy();
-        $scheduled = $this->scheduledMomentOnSameDay($actual, $exitTime, $nightShift);
-        $diff = $scheduled->getTimestamp() - $actual->getTimestamp();
+        $actual = $nightShift ? $this->shiftMoment($lastExit) : $lastExit;
+        $diff = $this->scheduledTimestampOnSameDay($actual, $exitTime, $nightShift) - $actual->getTimestamp();
 
         return $diff > 0 ? $diff : 0;
     }
@@ -61,21 +59,29 @@ class AttendanceCalculator
         return $seconds > 0 ? $seconds : 0;
     }
 
-    private function scheduledMomentOnSameDay(Carbon $reference, string $time, bool $nightShift): Carbon
+    /**
+     * Jadvaldagi vaqtning shu kundagi timestampi (tungi smenada vaqt ham 12 soat suriladi). Davomat jadvali
+     * buni har katak uchun chaqiradi: Carbon obyektlari yaratilmaydi, oddiy arifmetika va strtotime.
+     */
+    private function scheduledTimestampOnSameDay(Carbon $reference, string $time, bool $nightShift): int
     {
         $normalized = $this->normalizeTime($time);
 
         if ($nightShift) {
-            $normalized = Carbon::createFromFormat('H:i:s', $normalized)
-                ->subHours(12)
-                ->format('H:i:s');
+            [$hours, $minutes, $seconds] = array_map('intval', explode(':', $normalized));
+            $shifted = ($hours * 3600 + $minutes * 60 + $seconds - 43200 + 86400) % 86400;
+            $normalized = sprintf('%02d:%02d:%02d', intdiv($shifted, 3600), intdiv($shifted % 3600, 60), $shifted % 60);
         }
 
-        return Carbon::parse($reference->toDateString().' '.$normalized);
+        return (int) strtotime($reference->toDateString().' '.$normalized);
     }
 
     private function normalizeTime(string $time): string
     {
+        if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $time) === 1) {
+            return $time;
+        }
+
         if (preg_match('/^\d{2}:\d{2}$/', $time) === 1) {
             return $time.':00';
         }

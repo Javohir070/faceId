@@ -477,7 +477,7 @@ function PendingRemovalsPanel({ rows }) {
     );
 }
 
-export default function Show({ device, pendingRemovals = [] }) {
+export default function Show({ device, employees = [], pendingRemovals = [] }) {
     useInertiaPoll(['device', 'pendingRemovals'], 10000);
 
     const online = Boolean(device.is_connected);
@@ -612,7 +612,7 @@ export default function Show({ device, pendingRemovals = [] }) {
 
                 {pendingRemovals.length > 0 ? <PendingRemovalsPanel rows={pendingRemovals} /> : null}
 
-                <DeviceEmployeesPanel deviceId={device.id} employees={device.employees ?? []} />
+                <DeviceEmployeesPanel deviceId={device.id} employees={employees} />
             </ShowPage>
         </AdminLayout>
     );

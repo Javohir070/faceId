@@ -132,20 +132,22 @@ class EmployeeController extends Controller
             'device_id' => isset($filters['device_id']) ? (int) $filters['device_id'] : null,
         ];
 
-        $employee = $this->employeeService->loadForShow($employee);
-        $employee->load([
-            'notes' => fn ($query) => $query->orderByDesc('dt')->orderByDesc('id'),
-        ]);
-
+        // Oy, kun va o‘tishlar `only` bilan qayta so‘raladi: o‘shanda yuz rasmi, qurilmalar va izohlar
+        // qayta o‘qilmasligi uchun bular ham closure.
         return Inertia::render('Admin/Employees/Show', [
-            'employee' => EmployeeResource::make($employee)->toArray($request),
-            'notes' => $employee->notes->map(fn (Note $note): array => [
-                'id' => $note->id,
-                'type' => $note->type->value,
-                'type_label' => $note->type->label(),
-                'dt' => $note->dt->format('Y-m-d'),
-                'note' => $note->note,
-            ])->values(),
+            'employee' => fn () => EmployeeResource::make($this->employeeService->loadForShow($employee))->toArray($request),
+            'notes' => fn () => $employee->notes()
+                ->orderByDesc('dt')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (Note $note): array => [
+                    'id' => $note->id,
+                    'type' => $note->type->value,
+                    'type_label' => $note->type->label(),
+                    'dt' => $note->dt->format('Y-m-d'),
+                    'note' => $note->note,
+                ])
+                ->values(),
             'filters' => [...$passFilters, 'month' => $month->format('Y-m')],
             'month' => fn () => $this->profileService->month($employee, $month, $now),
             'passes' => fn () => $this->profileService->passes($employee, $passFilters),
@@ -276,7 +278,7 @@ class EmployeeController extends Controller
     public function face(Employee $employee, FaceThumbnailService $thumbnails): HttpResponse
     {
         $face = $employee->face()->value('face');
-        $thumbnail = is_string($face) && $face !== '' ? $thumbnails->make($face) : null;
+        $thumbnail = is_string($face) && $face !== '' ? $thumbnails->cached($face) : null;
 
         abort_if($thumbnail === null, 404);
 

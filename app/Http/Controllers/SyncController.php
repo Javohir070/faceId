@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Services\Hikvision\EmployeeSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,13 +44,13 @@ class SyncController extends Controller
                 'synced_employees_count' => $device->synced_employees_count,
             ]);
 
+        $deviceCounts = $this->deviceCountsByEmployee($devices->pluck('id')->all());
+        $now = now();
+
         $employees = Employee::query()
+            ->select(['id', 'name', 'card', 'department_id', 'valid_from_dt', 'valid_to_dt'])
             ->with('department:id,name')
             ->withExists('face')
-            ->withCount([
-                'devices as assigned_devices_count',
-                'devices as synced_devices_count' => fn ($query) => $query->whereNotNull('device_employee.synced_at'),
-            ])
             ->orderByDesc('id')
             ->get()
             ->map(fn (Employee $employee): array => [
@@ -57,20 +58,46 @@ class SyncController extends Controller
                 'name' => $employee->name,
                 'card' => $employee->card,
                 'department' => $employee->department?->only(['id', 'name']),
-                'assigned_devices_count' => $employee->assigned_devices_count,
-                'synced_devices_count' => $employee->synced_devices_count,
+                'assigned_devices_count' => $deviceCounts[$employee->id]['assigned'] ?? 0,
+                'synced_devices_count' => $deviceCounts[$employee->id]['synced'] ?? 0,
                 'has_face' => (bool) $employee->face_exists,
                 // Muddati tugagan xodimni terminal baribir kiritmaydi: ro‘yxatda shu qatorda ko‘rinadi.
-                'validity' => $employee->validityStatus(),
+                'validity' => $employee->validityStatus($now),
                 'valid_to_dt' => $employee->valid_to_dt?->format('Y-m-d H:i'),
             ]);
 
         return Inertia::render('Admin/Sync/Index', [
             'devices' => $devices,
             'employees' => $employees,
-            'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
-            'departments' => Department::query()->visibleTo(auth()->user())->orderBy('name')->get(['id', 'name']),
+            // Sahifa har necha soniyada faqat devices va employees ni yangilaydi: bular qayta hisoblanmasin.
+            'categories' => fn () => Category::query()->orderBy('name')->get(['id', 'name']),
+            'departments' => fn () => Department::query()->visibleTo(auth()->user())->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /**
+     * Har xodim nechta qurilmaga biriktirilgan va nechtasiga yuborilgan — bitta GROUP BY bilan.
+     * Har qator uchun ikki withCount subquery o‘rniga: ro‘yxat har necha soniyada qayta so‘raladi.
+     * Faqat foydalanuvchiga ko‘rinadigan qurilmalar sanaladi (AssignedDevicesScope), withCount kabi.
+     *
+     * @param  list<int>  $deviceIds
+     * @return array<int, array{assigned: int, synced: int}>
+     */
+    private function deviceCountsByEmployee(array $deviceIds): array
+    {
+        if ($deviceIds === []) {
+            return [];
+        }
+
+        return DB::table('device_employee')
+            ->whereIn('device_id', $deviceIds)
+            ->selectRaw('employee_id, COUNT(*) AS assigned, COUNT(synced_at) AS synced')
+            ->groupBy('employee_id')
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [
+                (int) $row->employee_id => ['assigned' => (int) $row->assigned, 'synced' => (int) $row->synced],
+            ])
+            ->all();
     }
 
     public function transfer(TransferSyncRequest $request): RedirectResponse

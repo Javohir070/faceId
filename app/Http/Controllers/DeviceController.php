@@ -76,11 +76,11 @@ class DeviceController extends Controller
 
     public function show(Request $request, Device $device): Response
     {
-        $device = $this->deviceService->loadForShow($device);
-
+        // Sahifa har 10 soniyada faqat device va pendingRemovals ni so‘raydi: xodimlar ro‘yxati o‘shanda hisoblanmaydi.
         return Inertia::render('Admin/Devices/Show', [
-            'device' => DeviceResource::make($device)->toArray($request),
-            'pendingRemovals' => $this->deviceRemovals->pendingFor($device, $request->user()),
+            'device' => fn () => DeviceResource::make($this->deviceService->loadForShow($device))->toArray($request),
+            'employees' => fn () => DeviceResource::employeeRows($this->deviceService->employeesForShow($device)),
+            'pendingRemovals' => fn () => $this->deviceRemovals->pendingFor($device, $request->user()),
         ]);
     }
 
