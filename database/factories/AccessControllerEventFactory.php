@@ -25,16 +25,6 @@ class AccessControllerEventFactory extends Factory
             'attendance_status' => 'checkIn',
             'event_time' => now(),
             'device_ip' => '192.168.1.10',
-            'picture' => null,
-            'payload' => [
-                'ipAddress' => '192.168.1.10',
-                'dateTime' => now()->toIso8601String(),
-                'AccessControllerEvent' => [
-                    'employeeNoString' => '1001',
-                    'cardNo' => '12345678',
-                    'name' => 'Test User',
-                ],
-            ],
         ];
     }
 }

@@ -397,9 +397,10 @@ class HikvisionEventPullService
             ],
         ];
 
-        $report = $this->reportService->createFromWebhookPayload($payload, null, $device);
+        $report = $this->reportService->createFromWebhookPayload($payload, $device);
 
-        return $report !== null ? 'imported' : 'duplicate';
+        // Xom event muddati o‘tib o‘chirilgan kunda ham kirish-chiqish reports da qoladi: u qayta "import" emas.
+        return $report?->wasRecentlyCreated ? 'imported' : 'duplicate';
     }
 
     private function eventAlreadyStored(Device $device, string $employeeNo, string $eventTime): bool

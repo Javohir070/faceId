@@ -37,17 +37,9 @@ class WebhookController extends Controller
                 ], 422);
             }
 
-            $request->validate([
-                'Picture' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            ]);
-
-            $picturePath = null;
-
-            if ($request->hasFile('Picture')) {
-                $picturePath = $request->file('Picture')->store('hikvision', 'public');
-            }
-
-            $this->reportService->createFromWebhookPayload($event, $picturePath);
+            // Terminal yuboradigan surat (Picture) olinmaydi: uni hech narsa ko‘rsatmasdi, har o‘tishda (dublikatda ham)
+            // diskka yozilib to‘planardi, yaroqsiz surat esa butun eventni 422 bilan rad ettirardi.
+            $this->reportService->createFromWebhookPayload($event);
 
             return response()->json([
                 'status' => 'success',

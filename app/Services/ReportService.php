@@ -183,7 +183,7 @@ class ReportService
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function createFromWebhookPayload(array $payload, ?string $picturePath = null, ?Device $device = null): ?Report
+    public function createFromWebhookPayload(array $payload, ?Device $device = null): ?Report
     {
         $employeeNo = data_get($payload, 'AccessControllerEvent.employeeNoString')
             ?? data_get($payload, 'AccessControllerEvent.employeeNo');
@@ -192,13 +192,13 @@ class ReportService
         $parsedTime = $eventTime ? self::localEventTime($eventTime) : null;
 
         if (! $employeeNo || ! $deviceIp || ! $parsedTime) {
-            return $this->storeAccessEvent($payload, $employeeNo, $parsedTime, $deviceIp, $picturePath, $device);
+            return $this->storeAccessEvent($payload, $employeeNo, $parsedTime, $deviceIp, $device);
         }
 
         // Oqim, jonli tortish va webhook bir xil eventni bir paytda olib kelishi mumkin:
         // tekshirish va yozish orasida boshqa jarayon yozib ulgurmasligi uchun event bo‘yicha qulf.
         return Cache::lock('hikvision.event.'.sha1("{$deviceIp}|{$employeeNo}|{$parsedTime}"), 10)
-            ->block(5, function () use ($payload, $employeeNo, $parsedTime, $deviceIp, $picturePath, $device): ?Report {
+            ->block(5, function () use ($payload, $employeeNo, $parsedTime, $deviceIp, $device): ?Report {
                 $exists = AccessControllerEvent::query()
                     ->where('device_ip', $deviceIp)
                     ->where('employee_no', (string) $employeeNo)
@@ -207,14 +207,16 @@ class ReportService
 
                 return $exists
                     ? null
-                    : $this->storeAccessEvent($payload, $employeeNo, $parsedTime, $deviceIp, $picturePath, $device);
+                    : $this->storeAccessEvent($payload, $employeeNo, $parsedTime, $deviceIp, $device);
             });
     }
 
     /**
+     * To‘liq payload saqlanmaydi: kerakli maydonlar alohida ustunlarda, qolganini hech narsa o‘qimasdi.
+     *
      * @param  array<string, mixed>  $payload
      */
-    private function storeAccessEvent(array $payload, mixed $employeeNo, ?string $parsedTime, mixed $deviceIp, ?string $picturePath, ?Device $device): ?Report
+    private function storeAccessEvent(array $payload, mixed $employeeNo, ?string $parsedTime, mixed $deviceIp, ?Device $device): ?Report
     {
         $event = AccessControllerEvent::create([
             'employee_no' => $employeeNo,
@@ -229,8 +231,6 @@ class ReportService
             'attendance_status' => data_get($payload, 'AccessControllerEvent.attendanceStatus'),
             'event_time' => $parsedTime,
             'device_ip' => $deviceIp,
-            'picture' => $picturePath,
-            'payload' => $payload,
         ]);
 
         return $this->createFromAccessEvent($event, $device);
