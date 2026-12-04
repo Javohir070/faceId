@@ -10,7 +10,9 @@ use App\Models\Report;
 use App\Models\Schedule;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 use Tests\Concerns\InteractsWithPermissions;
@@ -104,6 +106,108 @@ class AttendancePageTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.attendance.index', ['page' => 2]))
             ->assertInertia(fn (Assert $page) => $page->has('rows.data', 1));
+    }
+
+    public function test_page_change_and_search_reuse_totals_and_read_only_page_punches(): void
+    {
+        $department = Department::factory()->create();
+        $schedule = $this->schedule();
+        Employee::factory()->count(50)->create([
+            'department_id' => $department->id,
+            'schedule_id' => $schedule->id,
+            'valid_from_dt' => '2026-01-01 00:00:00',
+            'valid_to_dt' => '2027-12-31 00:00:00',
+        ]);
+        $target = $this->employee(['name' => 'Zzz Qidiruvov', 'department_id' => $department->id]);
+        $this->punch($target, '2026-10-22 08:00', 'in');
+        $this->punch($target, '2026-10-22 18:00', 'out');
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.attendance.index'))->assertOk();
+
+        // Keyingi so‘rovlarda o‘tishlar faqat sahifadagi xodimlar uchun o‘qiladi; statistika keshdagi hissalardan.
+        $punchQueries = [];
+        DB::listen(function (QueryExecuted $query) use (&$punchQueries): void {
+            if (str_contains($query->sql, 'from "reports"')) {
+                $punchQueries[] = array_slice($query->bindings, 0, -2);
+            }
+        });
+
+        $this->actingAs($admin)
+            ->get(route('admin.attendance.index', ['page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows.data', 1)
+                ->where('rows.data.0.id', $target->id)
+                ->where('rows.total', 51)
+                ->where('stats.absent', 50 * 9 + 8)
+                ->where('stats.on_time', 1)
+                ->where('department_counts.'.$department->id, 51));
+        $this->assertSame([[$target->id]], $punchQueries);
+
+        $punchQueries = [];
+        $this->actingAs($admin)
+            ->get(route('admin.attendance.index', ['search' => 'Qidiruv']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rows.data', 1)
+                ->where('rows.total', 1)
+                ->where('stats.absent', 8)
+                ->where('stats.on_time', 1)
+                ->where('department_counts', [$department->id => 1]));
+        $this->assertSame([[$target->id]], $punchQueries);
+    }
+
+    public function test_new_note_is_counted_without_waiting_for_cache(): void
+    {
+        $employee = $this->employee();
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.attendance.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('stats.absent', 9)->where('stats.excused', 0));
+
+        Note::factory()->create(['employee_id' => $employee->id, 'dt' => '2026-10-21', 'type' => NoteType::Absent]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.attendance.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('stats.absent', 8)->where('stats.excused', 1));
+    }
+
+    public function test_other_period_of_same_type_is_not_served_from_cache(): void
+    {
+        $this->employee(['valid_from_dt' => '2026-10-12 00:00:00']);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.attendance.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('rows.total', 1)->where('stats.absent', 9));
+
+        $this->actingAs($admin)
+            ->get(route('admin.attendance.index', ['date' => '2026-10-09']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('period.label', '28.09 – 09.10.2026')
+                ->where('rows.total', 0)
+                ->where('stats.absent', 0));
+    }
+
+    public function test_department_user_does_not_get_cached_totals_of_all_departments(): void
+    {
+        $own = Department::factory()->create();
+        $other = Department::factory()->create();
+        $this->employee(['department_id' => $own->id]);
+        $this->employee(['department_id' => $other->id]);
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.attendance.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('rows.total', 2)->where('stats.absent', 18));
+
+        $user = $this->createDepartmentUserWithPermissions($own->id, [config('menu_permissions.resources')['attendance']]);
+
+        $this->actingAs($user)
+            ->get(route('admin.attendance.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rows.total', 1)
+                ->where('stats.absent', 9)
+                ->where('department_counts', [$own->id => 1]));
     }
 
     public function test_department_user_sees_only_own_department(): void
