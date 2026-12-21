@@ -32,6 +32,29 @@ Schedule::command('devices:reconcile-events')
     ->withoutOverlapping()
     ->runInBackground();
 
+// Yuz bilan o'tishlarni ERP davomat API'siga yuborish (docs/erp-attendance.md). ERP_ATT_ENABLED=false bo'lsa ishlamaydi.
+Schedule::command('erp:push-attendance')
+    ->everyMinute()
+    ->when(fn (): bool => (bool) config('services.erp_att.enabled', false))
+    ->withoutOverlapping(10)
+    ->runInBackground();
+
+// Qurilmalarni ERP'da ro'yxatga olish: yaratilgan, o'zgargan va o'chirilgan qurilmalar (erp_device_syncs).
+Schedule::command('erp:sync-devices')
+    ->everyMinute()
+    ->when(fn (): bool => (bool) config('services.erp_att.enabled', false)
+        && (bool) config('services.erp_att.sync_devices', true))
+    ->withoutOverlapping(10)
+    ->runInBackground();
+
+// ERP xodimlar ro'yxati: buyruq har daqiqa tekshiradi, ERP_SYNC_EMPLOYEES_INTERVAL daqiqada bir marta o'qiydi.
+Schedule::command('erp:sync-employees')
+    ->everyMinute()
+    ->when(fn (): bool => (bool) config('services.erp_att.enabled', false)
+        && (bool) config('services.erp_att.sync_employees', true))
+    ->withoutOverlapping(30)
+    ->runInBackground();
+
 Schedule::command('employees:notify-expiry')
     ->dailyAt('08:00')
     ->withoutOverlapping();

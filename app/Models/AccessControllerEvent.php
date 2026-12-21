@@ -30,6 +30,7 @@ class AccessControllerEvent extends Model
     protected $casts = [
         'payload' => 'array',
         'event_time' => 'datetime',
+        'erp_sent_at' => 'datetime',
     ];
 
     /**

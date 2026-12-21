@@ -98,7 +98,7 @@ class HikvisionUserService
         if (! $this->looksLikeImage($bytes)) {
             Log::warning('Hikvision: yuz javobi rasm emas', [
                 'device_id' => $device->id,
-                'employee_no' => $employeeNo,
+                'employee_no' => self::maskedNo($employeeNo),
                 'bytes' => strlen($bytes),
             ]);
 
@@ -404,7 +404,7 @@ class HikvisionUserService
         if ($response->successful()) {
             Log::info('Hikvision: user qo‘shildi', [
                 'device_id' => $device->id,
-                'employee_no' => $employee->card,
+                'employee_no' => self::maskedNo($employee->card),
             ]);
 
             return true;
@@ -416,7 +416,7 @@ class HikvisionUserService
 
         Log::error('Hikvision: user qo‘shishda xatolik', [
             'device_id' => $device->id,
-            'employee_no' => $employee->card,
+            'employee_no' => self::maskedNo($employee->card),
             'status' => $response->status(),
             'body' => $body,
         ]);
@@ -437,7 +437,7 @@ class HikvisionUserService
         if ($response->successful()) {
             Log::info('Hikvision: user yangilandi', [
                 'device_id' => $device->id,
-                'employee_no' => $employee->card,
+                'employee_no' => self::maskedNo($employee->card),
             ]);
 
             return;
@@ -445,7 +445,7 @@ class HikvisionUserService
 
         Log::error('Hikvision: user yangilashda xatolik', [
             'device_id' => $device->id,
-            'employee_no' => $employee->card,
+            'employee_no' => self::maskedNo($employee->card),
             'status' => $response->status(),
             'body' => $response->body(),
         ]);
@@ -475,12 +475,12 @@ class HikvisionUserService
             $this->deleteFace($device, $employeeNo);
             Log::info('Hikvision: user o‘chirildi', [
                 'device_id' => $device->id,
-                'employee_no' => $employeeNo,
+                'employee_no' => self::maskedNo($employeeNo),
             ]);
         } else {
             Log::error('Hikvision: user o‘chirishda xatolik', [
                 'device_id' => $device->id,
-                'employee_no' => $employeeNo,
+                'employee_no' => self::maskedNo($employeeNo),
                 'status' => $response->status(),
                 'body' => $response->body(),
             ]);
@@ -608,7 +608,7 @@ class HikvisionUserService
         if ($response->successful()) {
             Log::info('Hikvision: yuz yuklandi', [
                 'device_id' => $device->id,
-                'employee_no' => $employeeNo,
+                'employee_no' => self::maskedNo($employeeNo),
             ]);
 
             return $response;
@@ -616,7 +616,7 @@ class HikvisionUserService
 
         Log::error('Hikvision: yuz yuklashda xatolik', [
             'device_id' => $device->id,
-            'employee_no' => $employeeNo,
+            'employee_no' => self::maskedNo($employeeNo),
             'status' => $response->status(),
             'body' => $response->body(),
         ]);
@@ -683,6 +683,14 @@ class HikvisionUserService
     /**
      * @return array<string, mixed>
      */
+    /** JSHSHIR (PINFL) shaxsiy ma'lumot: logga faqat oxirgi 4 belgisi yoziladi. */
+    private static function maskedNo(?string $employeeNo): string
+    {
+        $employeeNo = (string) $employeeNo;
+
+        return strlen($employeeNo) > 4 ? str_repeat('*', strlen($employeeNo) - 4).substr($employeeNo, -4) : $employeeNo;
+    }
+
     private function buildUserPayload(Employee $employee): array
     {
         $doorNo = (int) config('hikvision.door_no', 1);
