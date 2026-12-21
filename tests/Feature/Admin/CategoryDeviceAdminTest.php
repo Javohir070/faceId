@@ -196,10 +196,14 @@ class CategoryDeviceAdminTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Devices/Show')
-                ->has('device.employees', 1)
-                ->where('device.employees.0.name', 'Ali Valiyev')
-                ->where('device.employees.0.card', '11223344')
-                ->where('device.employees.0.is_synced', true));
+                ->has('employees', 1)
+                ->where('employees.0.name', 'Ali Valiyev')
+                ->where('employees.0.card', '11223344')
+                ->where('employees.0.is_synced', true)
+                // Holatni yangilash (har 10 soniyada) xodimlar ro‘yxatini qayta yig‘masligi kerak.
+                ->reloadOnly(['device', 'pendingRemovals'], fn (Assert $reload) => $reload
+                    ->where('device.id', $device->id)
+                    ->missing('employees')));
     }
 
     public function test_device_can_remove_selected_employees(): void

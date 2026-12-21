@@ -12,7 +12,9 @@ import StatusTag from '../../../Components/StatusTag';
 import useInertiaPoll from '../../../hooks/useInertiaPoll';
 import { postJson } from '../../../utils/http';
 
-const POLL_MS = 5000;
+// Qurilma holati har daqiqada (devices:ping) yangilanadi — har 5 soniyada butun xodimlar ro‘yxatini
+// qayta yuborish shart emas.
+const POLL_MS = 15000;
 
 function formatSyncLogLine(result) {
     return `IP: ${result.device_ip}; ID: ${result.employee_card || result.employee_id}; Error: ${result.message}`;
@@ -203,7 +205,9 @@ export default function Index({ devices = [], employees = [], categories = [], d
     const abortRef = useRef(false);
 
     // Panel ochiq paytda avtomatik yangilash to‘xtaydi: eski javob saqlangan muddatni qaytarib ko‘rsatmasin.
-    useInertiaPoll(['devices', 'employees'], POLL_MS, !extendOpen);
+    // Yuborish paytida ham to‘xtaydi: transfer-one so‘rovlari bilan PHP ishchilari uchun bellashmasin,
+    // tugagach ro‘yxat baribir bir marta yangilanadi.
+    useInertiaPoll(['devices', 'employees'], POLL_MS, !extendOpen && !transferring);
 
     const filteredDevices = useMemo(() => {
         if (!categoryFilter) {

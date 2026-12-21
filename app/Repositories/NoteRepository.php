@@ -56,7 +56,8 @@ class NoteRepository implements NoteRepositoryInterface
             });
         }
 
-        return $query->latest();
+        // id — birlamchi kalit: indeks bilan saralanadi va bir soniyada yaratilganlar sahifalar orasida aralashmaydi.
+        return $query->orderByDesc('id');
     }
 
     /**

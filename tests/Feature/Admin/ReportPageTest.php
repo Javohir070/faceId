@@ -236,6 +236,31 @@ class ReportPageTest extends TestCase
                 ->where('reports.data.0.check_out', '2026-08-04 18:10:00'));
     }
 
+    public function test_computed_reports_without_dates_cover_only_today(): void
+    {
+        $admin = $this->createUserWithPermissions([
+            config('menu_permissions.resources')['reports'],
+        ]);
+        [$employee, $device] = $this->seedScheduledEmployee('09:00', '18:00');
+        Report::factory()->forEmployee($employee)->forDevice($device)->entry()->create([
+            'occurred_at' => now()->subDays(3)->setTime(10, 0),
+        ]);
+        Report::factory()->forEmployee($employee)->forDevice($device)->entry()->create([
+            'occurred_at' => now()->setTime(10, 0),
+        ]);
+
+        // Sanasiz so‘rov butun jadvalni xotiraga yuklamasin: Kechikkan va Individual ham bugun bilan cheklanadi.
+        foreach ([3, 8] as $type) {
+            $this->actingAs($admin)
+                ->get(route('admin.reports.index', ['type' => $type]))
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('reports.data', 1)
+                    ->where('reports.data.0.date', now()->toDateString())
+                    ->whereNot('filters.date_from', null));
+        }
+    }
+
     /**
      * @return array{0: Employee, 1: Device, 2: Department}
      */

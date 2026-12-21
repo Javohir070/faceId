@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import AdminLayout from '../../Layouts/AdminLayout';
 import InputError from '../../Components/InputError';
 import PageHeader from '../../Components/PageHeader';
-import { DeleteOutlined, KeyOutlined, UserOutlined } from '@ant-design/icons';
+import { KeyOutlined, UserOutlined } from '@ant-design/icons';
 import { App as AntApp, Button, Input } from 'antd';
 
 export default function Edit({ user }) {

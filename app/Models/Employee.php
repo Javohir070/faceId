@@ -57,6 +57,9 @@ class Employee extends Model
         'expiry_notified_at',
         'department_id',
         'group_id',
+        'erp_person_id',
+        'erp_synced_at',
+        'erp_deactivated_at',
     ];
 
     /**
@@ -70,6 +73,8 @@ class Employee extends Model
             'valid_to_dt' => 'datetime',
             'expiry_warned_at' => 'datetime',
             'expiry_notified_at' => 'datetime',
+            'erp_synced_at' => 'datetime',
+            'erp_deactivated_at' => 'datetime',
         ];
     }
 

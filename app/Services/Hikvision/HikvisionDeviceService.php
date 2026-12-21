@@ -41,16 +41,6 @@ class HikvisionDeviceService
         return $response->json() ?? [];
     }
 
-    public function testConnection(Device $device): bool
-    {
-        $resolved = $this->resolveWorkingConnection($device);
-        $this->persistConnectionSettings($device, $resolved);
-
-        $this->getDeviceInfo($resolved);
-
-        return true;
-    }
-
     public function connect(Device $device): bool
     {
         $resolved = $this->resolveWorkingConnection($device);
@@ -241,16 +231,6 @@ class HikvisionDeviceService
             'offline' => $offline,
             'skipped' => $skipped,
         ];
-    }
-
-    /**
-     * @param  iterable<int, Device>  $devices
-     */
-    public function refreshOnlineStatuses(iterable $devices): void
-    {
-        foreach ($devices as $device) {
-            $this->refreshOnlineStatus($device);
-        }
     }
 
     public function disconnect(Device $device): void

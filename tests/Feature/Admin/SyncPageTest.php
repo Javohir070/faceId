@@ -84,6 +84,38 @@ class SyncPageTest extends TestCase
                 ]));
     }
 
+    public function test_sync_page_counts_only_devices_the_user_can_see(): void
+    {
+        $department = Department::factory()->create();
+        $user = $this->createDepartmentUserWithPermissions($department->id, [config('menu_permissions.resources')['sync']]);
+        $other = $this->createUserWithPermissions();
+
+        $ownSynced = Device::factory()->create(['user_id' => $user->id]);
+        $ownPending = Device::factory()->create(['user_id' => $user->id]);
+        $foreign = Device::factory()->create(['user_id' => $other->id]);
+
+        $employee = Employee::factory()->create(['department_id' => $department->id]);
+        $employee->devices()->attach([
+            $ownSynced->id => ['synced_at' => now()],
+            $ownPending->id => ['synced_at' => null],
+            $foreign->id => ['synced_at' => now()],
+        ]);
+        $unlinked = Employee::factory()->create(['department_id' => $department->id]);
+
+        $this->actingAs($user)
+            ->get(route('admin.sync.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('employees', fn ($rows): bool => collect($rows)
+                    ->mapWithKeys(fn (array $row): array => [
+                        $row['id'] => [$row['assigned_devices_count'], $row['synced_devices_count']],
+                    ])
+                    ->all() === [
+                        $unlinked->id => [0, 0],
+                        $employee->id => [2, 1],
+                    ]));
+    }
+
     public function test_transfer_skips_offline_devices_when_online_exists(): void
     {
         Http::fake(['*' => Http::response('', 200)]);

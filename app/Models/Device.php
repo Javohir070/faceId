@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Scopes\AssignedDevicesScope;
+use App\Services\Erp\ErpDeviceSyncService;
 use Database\Factories\DeviceFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -87,6 +88,11 @@ class Device extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new AssignedDevicesScope);
+
+        // ERP'dagi qurilma ro'yxati (erp:sync-devices): faqat belgi qo'yiladi, so'rov fonda ketadi.
+        static::created(fn (Device $device) => app(ErpDeviceSyncService::class)->deviceCreated($device));
+        static::updated(fn (Device $device) => app(ErpDeviceSyncService::class)->deviceUpdated($device));
+        static::deleted(fn (Device $device) => app(ErpDeviceSyncService::class)->deviceDeleted($device));
     }
 
     public function scopeOrdered(Builder $query): Builder

@@ -89,12 +89,13 @@ class User extends Authenticatable
         return $this->hasMany(Device::class);
     }
 
-    /** Foydalanuvchiga bog‘langan qurilmalar — o‘zi qo‘shganlari bilan birga unga ko‘rinadi. */
+    /** Foydalanuvchi /ulash qilgan Telegram guruhlari. */
     public function telegramGroups(): HasMany
     {
         return $this->hasMany(TelegramGroup::class);
     }
 
+    /** Foydalanuvchiga bog‘langan qurilmalar — o‘zi qo‘shganlari bilan birga unga ko‘rinadi. */
     public function assignedDevices(): BelongsToMany
     {
         return $this->belongsToMany(Device::class)->withTimestamps();

@@ -3,6 +3,7 @@
 namespace App\Services\Employees;
 
 use App\Services\Images\ImageOrientation;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Ro‘yxat va panellar uchun yuzning kichik kvadrat nusxasi. Bazadagi asl rasm o‘zgarmaydi;
@@ -13,6 +14,33 @@ class FaceThumbnailService
     public function __construct(
         private readonly ImageOrientation $orientation,
     ) {}
+
+    /**
+     * make() natijasi keshdan. GD bilan kesish qimmat (asl rasm 1 MB gacha), a’zolar paneli esa yuzlab
+     * eskizni birdaniga so‘raydi. Kalit rasm mazmunidan olinadi: yuz almashsa eski eskiz ishlatilmaydi.
+     * Keshda base64 saqlanadi — database kesh ustuni matn, ikkilik JPEG unga sig‘maydi.
+     */
+    public function cached(string $face, int $size = 240): ?string
+    {
+        $key = 'face-thumb:'.$size.':'.md5($face);
+        $encoded = Cache::get($key);
+
+        if (is_string($encoded)) {
+            $binary = base64_decode($encoded, true);
+
+            if ($binary !== false && $binary !== '') {
+                return $binary;
+            }
+        }
+
+        $thumbnail = $this->make($face, $size);
+
+        if ($thumbnail !== null) {
+            Cache::put($key, base64_encode($thumbnail), now()->addDays(30));
+        }
+
+        return $thumbnail;
+    }
 
     public function make(string $face, int $size = 240): ?string
     {

@@ -32,8 +32,12 @@ enum AttendanceReportType: int
         return in_array($this, [self::Late, self::LeftEarly, self::WorkTime, self::Individual], true);
     }
 
+    /**
+     * Hisoblanadigan turlar oraliqdagi o‘tishlarni xotirada yig‘adi: sanasiz so‘rov butun jadvalni o‘qimasin,
+     * sana berilmasa bugun olinadi va oraliq 93 kun bilan cheklanadi. Xom kirish/chiqish sahifalab o‘qiladi.
+     */
     public function requiresBoundedDates(): bool
     {
-        return in_array($this, [self::Present, self::Absent, self::WorkTime], true);
+        return ! in_array($this, [self::Entry, self::Exit], true);
     }
 }
