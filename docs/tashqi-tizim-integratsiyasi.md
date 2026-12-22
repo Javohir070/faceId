@@ -1,8 +1,8 @@
 # Tashqi tizimni Biocontrol’ga to‘liq ulash
 
-Bu hujjat bitta tashqi tizimni API orqali boshidan oxirigacha ulash uchun: Face ID terminallarni qo‘shish, tekshirish,
-o‘chirish, xodimlarni qo‘shish, tahrirlash, o‘chirish va terminallarga sinxronlash. Panelga kirish faqat bir marta,
-foydalanuvchi ochish uchun kerak.
+Bu hujjat bitta tashqi tizimni (masalan, ERP ni) boshidan oxirigacha ulash uchun: Face ID terminallarni qo‘shish,
+tekshirish, o‘chirish, xodimlarni qo‘shish, tahrirlash, o‘chirish, terminallarga sinxronlash, bo‘lim va guruhlar, hamda
+**davomatni ERP ga yuborish**. Hamma ulashlar shu yerda. Panelga kirish faqat bir marta, foydalanuvchi ochish uchun kerak.
 
 Misollardagi hamma qiymatlar (JSHSHIR, ism, IP, parol, token) o‘ylab topilgan.
 
@@ -23,7 +23,8 @@ Misollardagi hamma qiymatlar (JSHSHIR, ism, IP, parol, token) o‘ylab topilgan.
 ## 1. Qanday ishlaydi
 
 ```
-Tashqi tizim ──HTTPS, token──▶ Biocontrol API ──ISAPI──▶ Face ID terminal
+Tashqi tizim ──token──────────▶ Biocontrol API ──ISAPI──▶ Face ID terminal     terminallar, xodimlar, rasm
+ERP          ◀──shlyuz kaliti── Biocontrol     ◀─ISAPI─── Face ID terminal     davomat (o‘tishlar)
 ```
 
 - Tashqi tizim terminal bilan **to‘g‘ridan gaplashmaydi**. U faqat Biocontrol’ga so‘rov yuboradi, terminalga
@@ -34,7 +35,7 @@ Tashqi tizim ──HTTPS, token──▶ Biocontrol API ──ISAPI──▶ Fac
 - Xodim qo‘shilsa yoki o‘zgarsa, terminallarga **shu so‘rovning o‘zida** yoziladi. Alohida sinxronlash faqat ikki holatda
   kerak: yangi terminal qo‘shilganda va xodim yozilayotganda terminal oflayn bo‘lganda.
 
-Hamma yo‘llar:
+**Hamma ulashlar.** Tashqi tizim → Biocontrol (tashqi tizim so‘rov yuboradi):
 
 | Amal | So‘rov | Ruxsat |
 |---|---|---|
@@ -54,14 +55,26 @@ Hamma yo‘llar:
 | [Xodimni o‘chirish](#67-xodimni-ochirish) | `DELETE /api/integration/employees/{jshshir}` | Integratsiya API |
 | [Hamma xodimni bitta terminalga](#71-hamma-xodimni-bitta-terminalga) | `POST /api/devices/{id}/sync` | Integratsiya API |
 | [Bitta xodimni hamma terminallarga](#72-bitta-xodimni-hamma-terminallarga) | `POST /api/integration/employees/{jshshir}/sync` | Integratsiya API |
+| [Bo‘limlar](#68-bolimlar-va-guruhlar) | `GET /api/departments`, `GET /api/departments/{id}` | Integratsiya API |
+| [Guruhlar](#68-bolimlar-va-guruhlar) | `GET /api/groups`, `GET /api/groups/{id}` | Integratsiya API |
 
-Bo‘limlar va guruhlar ro‘yxati (`GET /api/departments`, `GET /api/groups`) — [integration-api.md](integration-api.md) da.
+Biocontrol → ERP (Biocontrol o‘zi, har daqiqa yuboradi, so‘rash shart emas):
+
+| Amal | So‘rov | Kalit |
+|---|---|---|
+| [Davomat: kirish va chiqishlar](#113-davomat-erp-ga) | `POST {ERP}/ext/att/v1/events` | ERP shlyuz kaliti |
+| [Terminallar ro‘yxati](#112-terminallar-royxati-erp-ga) | `PUT {ERP}/ext/att/v1/devices/{ip}` | ERP shlyuz kaliti |
 
 **Ulanadigan tizim ERP bo‘lsa**, avval [11-bo‘lim](#11-erp-ulanganda) ni o‘qing: serverda bitta sozlama o‘chirilishi kerak,
 ERP esa ishdan ketgan xodimni o‘zi o‘chirishi shart.
 
-**Bu API da yo‘q narsalar:** kirish-chiqish (davomat) ma’lumotini o‘qish. Yangi terminaldan o‘tishlarni Biocontrol o‘zi
-o‘qiydi va ular paneldagi hisobotlarda ko‘rinadi.
+**Davomatni so‘rab olish (`GET`) yo‘q**: Biocontrol o‘tishlarni terminallardan o‘zi o‘qiydi va ERP ga o‘zi yuboradi.
+Kechikish, erta ketish, kelmagan va sababli kunlar yuborilmaydi: ular faqat Biocontrol panelida hisoblanadi, ERP o‘z
+qoidasi bilan o‘tishlardan hisoblaydi.
+
+Biocontrol’da yana uchta alohida API bor, bu ulanishga ular kerak emas: avtoturargoh ([parking-api.md](parking-api.md)),
+faqat o‘qiladigan ma’lumotnoma ([directory-api.md](directory-api.md)) va eski tizimlar uchun
+([legacy-api.md](legacy-api.md)).
 
 ## 2. Panelda tayyorgarlik
 
@@ -361,7 +374,7 @@ Faqat o‘z bo‘limingiz xodimlari. Boshqa bo‘lim xodimi — **404** `NOT_FOU
 | `jshshir` | ha | Aniq 14 raqam. Butun tizimda yagona: boshqa bo‘limda bo‘lsa ham 422 |
 | `gender` | ha | `1` — erkak, `2` — ayol |
 | `position` | yo‘q | Lavozim; 255 belgigacha |
-| `group_id` | yo‘q | O‘z bo‘limingiz guruhi (`GET /api/groups`) |
+| `group_id` | yo‘q | O‘z bo‘limingiz guruhi — [6.8](#68-bolimlar-va-guruhlar) |
 | `valid_from`, `valid_to` | ha | Qachondan qachongacha eshikdan o‘ta oladi. Faqat sana yuborilsa 00:00:00, shuning uchun kun oxirini vaqti bilan yozing |
 | `face` | ha | Yuz rasmi, base64 — [6.2](#62-yuz-rasmi) |
 
@@ -498,6 +511,36 @@ Biror terminaldan olib bo‘lmasa **502** `TERMINAL_ERROR` va xodim tizimda **qo
 Odamni vaqtincha to‘xtatish uchun o‘chirish shart emas: `PATCH` bilan `valid_to` ni o‘tgan vaqtga qo‘ying
 (`terminals` da `success` bo‘lgan terminallar uni shu zahoti o‘tkazmay qo‘yadi).
 
+### 6.8. Bo‘limlar va guruhlar
+
+Xodimni guruhga qo‘shish uchun `group_id` shu yerdan olinadi. Biocontrol’da **bo‘lim** — tashkilot (Agentlik, Fond …),
+**guruh** — uning ichidagi haqiqiy bo‘linma. Ya’ni tashqi tizimdagi “bo‘lim” odatda bu yerdagi **guruhga** to‘g‘ri keladi.
+Ikkalasi ham faqat o‘qiladi, panelda yaratiladi.
+
+```bash
+curl https://<server>/api/departments -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{"ok": true, "count": 1,
+ "departments": [{"id": 13, "name": "Agentlik", "employees_count": 120, "groups_count": 2}]}
+```
+
+```bash
+curl "https://<server>/api/groups?department_id=13" -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{"ok": true, "count": 2,
+ "groups": [{"id": 40, "name": "Buxgalteriya", "department_id": 13, "parent_id": null, "employees_count": 8},
+            {"id": 41, "name": "Kassa", "department_id": 13, "parent_id": 40, "employees_count": 2}]}
+```
+
+- Ro‘yxatlar butun tashkilot bo‘yicha. `parent_id` — ustki guruh, `null` bo‘lsa eng yuqorigisi.
+- `GET /api/departments/{id}` va `GET /api/groups/{id}` shu bo‘lim yoki guruhni (`department` / `group`) va uning
+  xodimlarini beradi: `employees`, `total`, `page`, `limit`, `has_more` va filtrlar [6.3](#63-xodimlar-royxati) dagidek.
+  Faqat o‘z bo‘limingizniki: boshqasi **403** `OTHER_DEPARTMENT`, yo‘g‘i **404**. Guruhda ichki guruhlar xodimlari chiqmaydi.
+
 ## 7. Sinxronlash
 
 Xodim qo‘shilganda, tahrirlanganda va muddati uzaytirilganda terminallarga o‘zi yoziladi. Quyidagilar qolgan holatlar uchun.
@@ -595,6 +638,7 @@ yuboradi, 7.2 esa **409** `EMPLOYEE_INACTIVE` qaytaradi.
 7. **Kundalik ish** — o‘zgarishda `PATCH`, muddat tugaganda `extend`, ketganda `DELETE`.
 8. **Oflayn qolganlar** — `skipped` va `failed` larni o‘zingizda saqlang. `GET /api/devices` da terminal yana
    `is_online: true` bo‘lgach, o‘sha xodimlarga `POST …/{jshshir}/sync` yuboring.
+9. **Davomat** (ERP uchun) — serverda yoqiladi va shundan keyin o‘zi boradi: [11.4](#114-yoqish-va-tekshirish).
 
 Shu ketma-ketlik skriptda (`bash`, `curl`, `jq`):
 
@@ -686,27 +730,18 @@ sinash uchun `/docs/api` sahifasi bor (serverda faqat `APP_ENV=local` da ochilad
 
 ## 11. ERP ulanganda
 
-Biocontrol bilan ERP orasida ikki xil yo‘l bor:
+Biocontrol bilan ERP orasida ikki yo‘nalish bor, kalitlari alohida:
 
-| Yo‘l | Kim boshlaydi | Nima yuradi |
+| Yo‘nalish | Nima yuradi | Kirish |
 |---|---|---|
-| Shu hujjatdagi API | ERP → Biocontrol | terminallar, xodimlar (rasmi bilan), sinxronlash |
-| Avtomatik sinxronlash ([erp-attendance.md](erp-attendance.md)) | Biocontrol → ERP | terminallar ro‘yxati va o‘tishlar ERP ga boradi. Xodimlar ro‘yxatini ERP dan o‘qish ham bor, u **o‘chiriladi** |
-
-Kalitlari ham alohida: API ga [token](#3-kirish-token) bilan kiriladi, avtomatik sinxronlash esa ERP bergan shlyuz kaliti
-(`ERP_ATT_KEY`) bilan ishlaydi.
+| ERP → Biocontrol | terminallar, xodimlar (rasmi bilan), sinxronlash — 2–9-bo‘limlar | [token](#3-kirish-token) |
+| Biocontrol → ERP | [terminallar ro‘yxati](#112-terminallar-royxati-erp-ga) va [davomat](#113-davomat-erp-ga) | ERP bergan shlyuz kaliti (`ERP_ATT_KEY`) |
 
 ### 11.1. Xodimlarni faqat API yuritadi
 
-Qaror (2026-12-22): xodimlarni ERP shu API orqali yuritadi, Biocontrol ro‘yxatni ERP dan o‘zi o‘qimaydi. Serverdagi `.env`:
-
-```dotenv
-ERP_ATT_ENABLED=true
-ERP_SYNC_DEVICES=true
-ERP_SYNC_EMPLOYEES=false
-```
-
-O‘zgartirgandan keyin `php artisan config:cache`. Terminallar ro‘yxati va o‘tishlar ERP ga borishda davom etadi.
+Qaror (2026-12-22): xodimlarni ERP shu API orqali yuritadi, Biocontrol ro‘yxatni ERP dan o‘zi o‘qimaydi. Serverdagi `.env` da
+`ERP_SYNC_EMPLOYEES=false` bo‘lsin (to‘liq sozlama — [11.4](#114-yoqish-va-tekshirish)). Terminallar ro‘yxati va davomat ERP ga
+borishda davom etadi.
 
 **ERP tomonida shart bo‘ladigan ishlar:**
 
@@ -729,19 +764,114 @@ O‘zgartirgandan keyin `php artisan config:cache`. Terminallar ro‘yxati va o�
 - Ro‘yxatdan chiqqan xodim faolsizlanadi, API uni terminalga yubormaydi: **409** `EMPLOYEE_INACTIVE`. Sozlama keyin
   o‘chirilsa ham u o‘zi tiklanmaydi: `DELETE` qilib, `POST` bilan qayta qo‘shing.
 
-### 11.2. Terminallar
+### 11.2. Terminallar ro‘yxati ERP ga
 
-ERP API orqali qo‘shgan terminal bir daqiqa ichida ERP ning o‘ziga ham yuboriladi (`PUT /ext/att/v1/devices/{ip}`), kaliti —
-terminal **IP si**. O‘chirilsa yoki IP si o‘zgarsa, eski IP ERP da `DISABLED` bo‘ladi. ERP tomonida shuni hisobga oling:
+Terminal qo‘shilsa, nomi, IP si, turi yoki toifasi o‘zgarsa yoki o‘chirilsa (API dan ham, paneldan ham), bir daqiqa ichida
+ERP ga yuboriladi. Kaliti — terminal **IP si**:
+
+```
+PUT {ERP_ATT_URL}/ext/att/v1/devices/192.168.10.21
+Authorization: Bearer <ERP_ATT_KEY>
+```
+
+```json
+{"name": "Kirish 1", "kind": "FACE_TERMINAL", "direction": "IN", "status": "ACTIVE", "location": "Bosh kirish"}
+```
+
+| Maydon | Qiymat |
+|---|---|
+| `direction` | `entry` → `IN`, `exit` → `OUT`, `both` → `BOTH` |
+| `status` | `ACTIVE`; terminal o‘chirilsa yoki IP si o‘zgarsa, eski IP uchun `DISABLED` |
+| `location` | qurilma toifasining nomi (bo‘lsa) |
+
+ERP dan **200** yoki **201** kutiladi. ERP tomonida shuni hisobga oling:
 
 - terminalni IP bo‘yicha taniydigan qiling, aks holda bitta terminal ERP da ikki marta ko‘rinishi mumkin;
 - shu `PUT` ga javoban yana `PATCH /api/devices/{id}` yubormang. Qiymatlar o‘zgarmagan bo‘lsa Biocontrol uni ERP ga qayta
-  yubormaydi, lekin har xil qiymat ikki tizimni bir-biriga qayta-qayta yozdirib qo‘yadi.
+  yubormaydi, lekin har xil qiymat ikki tizimni bir-biriga qayta-qayta yozdirib qo‘yadi;
+- bitta IP ortida bir nechta terminal bo‘lsa (NAT), ERP da ular bitta qurilma bo‘ladi.
 
-### 11.3. O‘tishlar
+### 11.3. Davomat ERP ga
 
-ERP o‘tishlarni bu API dan so‘ramaydi: Biocontrol ularni har daqiqa o‘zi yuboradi (`POST /ext/att/v1/events`). Xodim JSHSHIR
-bo‘yicha topiladi, shuning uchun API orqali qo‘shilgan xodimning o‘tishlari ham boradi. Turi `both` bo‘lgan terminaldan
-yo‘nalish (`IN` / `OUT`) yuborilmaydi.
+Yuz bilan har bir o‘tish ERP ga yuboriladi. ERP hech narsa so‘ramaydi, faqat qabul qiladi:
 
-Bu bo‘limdagi holatlarni `tests/Feature/Api/ErpApiCoexistenceTest.php` sinaydi (soxta ERP va terminal bilan).
+```
+POST {ERP_ATT_URL}/ext/att/v1/events
+Authorization: Bearer <ERP_ATT_KEY>
+```
+
+```json
+{"deviceExternalId": "192.168.10.21",
+ "events": [
+   {"externalEventId": "9001", "personCode": "12345678901234", "occurredAt": "2026-12-22T08:55:00+05:00", "direction": "IN"},
+   {"externalEventId": "9002", "personCode": "12345678901234", "occurredAt": "2026-12-22T08:56:00+05:00", "direction": "IN"}]}
+```
+
+| Maydon | Izoh |
+|---|---|
+| `deviceExternalId` | terminal IP si, [11.2](#112-terminallar-royxati-erp-ga) dagi kalitning o‘zi |
+| `externalEventId` | o‘tishning Biocontrol’dagi raqami, takrorni shu bilan taniysiz |
+| `personCode` | xodimning JSHSHIR i |
+| `occurredAt` | o‘tish vaqti, Toshkent vaqti (`+05:00`) |
+| `direction` | `IN` — kirish, `OUT` — chiqish. Turi `both` bo‘lgan terminalda bu maydon **kelmaydi**, yo‘nalishni ERP aniqlaydi |
+
+ERP dan **207** (yoki **200**) va har bir o‘tish uchun natija kutiladi, `index` — so‘rovdagi tartibi, 0 dan:
+
+```json
+{"payload": {"items": [
+  {"index": 0, "externalEventId": "9001", "status": "accepted"},
+  {"index": 1, "externalEventId": "9002", "status": "duplicate"}]}}
+```
+
+- `accepted`, `duplicate`, `rejected` — uchalasida ham o‘tish qayta yuborilmaydi. `rejected` ga `code` qo‘shilsa, u jurnalga
+  yoziladi. Javobda yo‘q o‘tish keyingi safar yana yuboriladi, shuning uchun **har biriga** natija qaytaring.
+- Bitta so‘rovda bitta terminalning ko‘pi bilan 500 ta o‘tishi bo‘ladi.
+- Faqat Biocontrol’da bor xodimlarniki yuboriladi, API orqali qo‘shilgani ham, paneldan qo‘shilgani ham, **hamma
+  bo‘limlardan**. Terminaldagi begona odamlarniki yuborilmaydi.
+- Birinchi yoqilganda oxirgi 45 kundagi o‘tishlar ham boradi. Undan eskisi yuborilmaydi.
+
+**ERP xato qaytarsa:**
+
+| Javob | Biocontrol nima qiladi |
+|---|---|
+| `401`, `429`, `5xx`, aloqa yo‘q | to‘xtaydi va 1, 2, 4, 8, 16, 30 daqiqadan keyin qayta urinadi (`429` da `Retry-After` bo‘yicha). O‘tishlar 45 kungacha saqlanib turadi |
+| `403`, `422` | shu terminalni o‘tkazib yuboradi, keyingi daqiqada qayta urinadi. Odatda terminal ERP da yo‘q yoki o‘chirilgan bo‘ladi |
+
+### 11.4. Yoqish va tekshirish
+
+1. **ERP da** kadrlar mas’uli shlyuz kalitini yaratadi: `POST /api/v1/att/gateway-keys`. Kalit bir marta ko‘rsatiladi.
+2. **Biocontrol serverida** `.env`:
+
+   ```dotenv
+   ERP_ATT_ENABLED=true
+   ERP_ATT_URL=https://erp.example.uz
+   ERP_ATT_KEY=erpk_...
+   ERP_ATT_TIMEOUT=15
+   ERP_SYNC_DEVICES=true
+   ERP_SYNC_EMPLOYEES=false
+   ```
+
+   `ERP_ATT_URL` oxirida `/ext/att/v1` yozilmaydi. ERP tomoni tayyor bo‘lmaguncha `ERP_ATT_ENABLED=false` tursin.
+
+   Serverda Biocontrol’ning ikkita o‘rnatmasi bo‘lib, ular **bitta terminaldan** foydalansa, `ERP_ATT_ENABLED=true` faqat
+   **bittasida** bo‘lsin. Aks holda bir o‘tish ERP ga ikki marta, har xil `externalEventId` bilan boradi.
+3. `php artisan migrate --force`, keyin `php artisan config:cache`. Cron’da `schedule:run` har daqiqa ishlab tursin.
+4. Qo‘lda sinash (haqiqiy ERP ga yuboradi). Avval terminallar, keyin davomat:
+
+   ```bash
+   php artisan erp:sync-devices --force
+   php artisan erp:push-attendance --force
+   ```
+
+5. Natijasi: `storage/logs/laravel.log` da `ERP qurilma:` va `ERP davomat:` yozuvlari, bazada esa:
+
+   ```sql
+   SELECT external_id, synced_at, last_error FROM erp_device_syncs;
+   SELECT erp_status, COUNT(*) FROM access_controller_events
+   WHERE major_event_type = 5 AND sub_event_type = 75 GROUP BY erp_status;
+   ```
+
+   `erp_status` `NULL` — hali yuborilmagan. Kalit va JSHSHIR jurnalga yozilmaydi.
+
+Ichki tafsilotlar (dasturchi uchun): [erp-attendance.md](erp-attendance.md). ERP va API birga ishlashini
+`tests/Feature/Api/ErpApiCoexistenceTest.php` sinaydi (soxta ERP va terminal bilan).
