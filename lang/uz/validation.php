@@ -166,6 +166,7 @@ return [
      * Maydon nomlari xabarlarda shunday chiqadi (kichik harf bilan; gap boshida :Attribute bosh harf qiladi).
      */
     'attributes' => [
+        'after' => 'davom etish joyi',
         'autoconnect' => 'avtomatik ulanish',
         'card' => 'JSHSHIR',
         'category_id' => 'kategoriya',
@@ -197,11 +198,13 @@ return [
         'group_ids' => 'guruhlar',
         'group_ids.*' => 'guruh',
         'has_face' => 'yuz rasmi',
+        'ip' => 'IP manzil',
         'ip_address' => 'IP manzil',
         'is_online' => 'holat',
         'jshshir' => 'JSHSHIR',
         'last_name' => 'familiya',
         'late_grace_minutes' => 'kechikishga ruxsat',
+        'login' => 'login',
         'middle_name' => 'otasining ismi',
         'month' => 'oy',
         'name' => 'nom',
@@ -216,6 +219,7 @@ return [
         'permissions.*' => 'ruxsat',
         'port' => 'port',
         'position' => 'lavozim',
+        'remove_employees' => 'xodimlarni terminaldan olib tashlash',
         'remove_face' => 'yuz rasmini o‘chirish',
         'role' => 'rol',
         'roles' => 'rollar',

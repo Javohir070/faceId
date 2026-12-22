@@ -49,6 +49,8 @@ ERP ro'yxati `GET /ext/att/v1/employees?page=N&size=500` orqali ketma-ket o'qila
 - Yuz rasmi ERP'da yo'q va unga tegilmaydi: yuz terminalda olinadi.
 - Yangi xodim terminalga o'zi yozilmaydi: buning uchun Sinxronizatsiya ishlatiladi.
 
+**Bu yo'nalish o'chiq turadi** (qaror, 2026-12-22): xodimlarni ERP API orqali o'zi yozadi ([tashqi-tizim-integratsiyasi.md](tashqi-tizim-integratsiyasi.md#11-erp-ulanganda)), shuning uchun `ERP_SYNC_EMPLOYEES=false`. Yoqilsa, API orqali o'chirilgan xodim ro'yxatdan qayta yaratiladi, ismi va lavozimi bosib yoziladi. Qurilmalar va o'tishlar yo'nalishi yoqilganicha qoladi.
+
 **Ro'yxatda yo'q xodim.** ERP'dan kelgan (`erp_person_id` bor), lekin ro'yxatda endi yo'q xodim o'chirilmaydi, deaktiv qilinadi:
 - `erp_deactivated_at` yoziladi, amal qilish muddati shu daqiqada tugaydi.
 - `ERP_SYNC_REMOVE_FROM_DEVICES=true` bo'lsa, xodim yozilgan **onlayn** terminallardan olib tashlanadi (`EmployeeSyncService::removeFromLinkedDevices`). Olinmagan terminallar keyingi sinxronlashda qayta uriniladi.
@@ -103,8 +105,9 @@ ERP javob bermasa yoki `401`, `429`, `5xx` qaytarsa, faqat shu yo'nalish (`event
    ERP_ATT_KEY=erpk_...                  # shlyuz kaliti
    ERP_ATT_TIMEOUT=15
    ERP_SYNC_DEVICES=true
-   ERP_SYNC_EMPLOYEES=true
+   ERP_SYNC_EMPLOYEES=false              # xodimlarni ERP API orqali yozadi (yuqoridagi izoh)
    ERP_SYNC_EMPLOYEES_INTERVAL=10
+   # Quyidagilar faqat ERP_SYNC_EMPLOYEES=true bo'lsa ishlaydi:
    ERP_SYNC_DEPARTMENT_ID=1              # yangi xodimlar bo'limi
    ERP_SYNC_SCHEDULE_ID=1                # yangi xodimlar ish jadvali (umumiy yoki shu bo'limniki)
    ERP_SYNC_REMOVE_FROM_DEVICES=true

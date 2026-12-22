@@ -52,7 +52,7 @@ final class ApiUserAuthDocumentation implements DocumentTransformer, OperationTr
         $document->components->addSecurityScheme(
             self::BASIC,
             SecurityScheme::http('basic')->setDescription(
-                'Panel foydalanuvchisining email va paroli. Rolida shu API ruxsati (Parking API yoki Integratsiya API) bo‘lishi kerak.',
+                'Panel foydalanuvchisining email va paroli. Rolida shu API ruxsati (Parking API, Integratsiya API yoki Qurilmalar API) bo‘lishi kerak.',
             ),
         );
     }

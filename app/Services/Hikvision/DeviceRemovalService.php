@@ -42,6 +42,9 @@ class DeviceRemovalService
     /** Terminaldan olingan odam shuncha vaqt “Xodim tortish” ga tushmaydi: ro‘yxat undan oldin o‘qilgan bo‘lishi mumkin. */
     private const REMOVED_MEMORY_MINUTES = 60;
 
+    /** Qurilma odamlari bilan o‘chirilayotgani shuncha eslanadi: bitta odamni yozish bundan ancha qisqa. */
+    private const EMPTYING_MEMORY_MINUTES = 10;
+
     private const LOCK_SECONDS = 120;
 
     public function __construct(
@@ -186,6 +189,136 @@ class DeviceRemovalService
     public function blocksFacePull(Device $device, string $card): bool
     {
         return $this->waiting($device, $card)->where('kind', DeviceRemoval::KIND_FACE)->exists();
+    }
+
+    /**
+     * Qurilma o‘chirilishidan oldin, tashqi tizim shuni tanlasa (API, `remove_employees`): qurilmaga bog‘langan hamma odam
+     * terminaldan olinadi. run() dan farqi: xodimlar tizimda qoladi, shuning uchun “JSHSHIR xodimga tegishli bo‘lsa
+     * bajarilmaydi” qoidasi bu yerda ishlamaydi. Boshqa tizim yozgan, bizda bog‘lanishi yo‘q odamlarga tegilmaydi.
+     *
+     * Ko‘pi bilan 20 soniya; qolgani uchun chaqiruvchi qayta chaqiradi. Terminal javob bermasa yoki parolni qabul qilmasa
+     * darhol to‘xtaydi: har bir odam uchun timeout kutilmaydi.
+     *
+     * @return array{removed:int, rejected:int, remaining:int, stopped:?\Throwable}
+     */
+    public function removeEveryone(Device $device): array
+    {
+        if (function_exists('set_time_limit')) {
+            set_time_limit(0);
+        }
+
+        $startedAt = now();
+        $result = ['removed' => 0, 'rejected' => 0, 'remaining' => 0, 'stopped' => null];
+        Cache::put($this->emptyingKey($device), true, now()->addMinutes(self::EMPTYING_MEMORY_MINUTES));
+
+        foreach ($this->cardsOn($device) as $card) {
+            if ($startedAt->diffInSeconds(now()) >= self::REQUEST_SECONDS) {
+                break;
+            }
+
+            $lock = $this->lock($device, $card);
+
+            // Shu odam ayni paytda terminalga yozilyapti: keyingi chaqiruvda olinadi.
+            if (! $lock->get()) {
+                continue;
+            }
+
+            try {
+                if (! $this->userService->removeUser($device, $card)) {
+                    $result['rejected']++;
+
+                    continue;
+                }
+
+                $this->forgetOn($device, $card);
+                $result['removed']++;
+            } catch (\Throwable $exception) {
+                // Xato matnida terminal manzili va porti bor, shuning uchun faqat turi yoziladi.
+                Log::warning('Hikvision: qurilma bo‘shatilmadi, terminal javob bermadi', [
+                    'device_id' => $device->id,
+                    'exception' => $exception::class,
+                    'code' => $exception->getCode(),
+                ]);
+                $result['stopped'] = $exception;
+
+                break;
+            } finally {
+                $lock->release();
+            }
+        }
+
+        $result['remaining'] = $this->countOn($device);
+
+        return $result;
+    }
+
+    /**
+     * Qurilma odamlari bilan o‘chirilayotganda (removeEveryone) shu odam terminalga yozilayotgan edi: bog‘lanishi hali yo‘q
+     * bo‘lgani uchun ro‘yxatga tushmagan, qurilma esa o‘chib bo‘lgan. Qaytarib olinmasa u eshikdan o‘taverardi va buni hech
+     * kim bilmasdi. Qurilma odatdagidek (terminalga tegmasdan) o‘chirilgan bo‘lsa hech narsa qilinmaydi.
+     *
+     * Chaqiruvchi lock() ni ushlab turadi. `$device` bazada yo‘q, ulanish ma’lumotlari xotiradagi modelda.
+     */
+    public function takeBackIfEmptied(Device $device, Employee $employee): void
+    {
+        if (! Cache::has($this->emptyingKey($device))) {
+            return;
+        }
+
+        $removed = false;
+
+        try {
+            $removed = $this->userService->removeUser($device, (string) $employee->card);
+        } catch (\Throwable) {
+            // Quyida jurnalga yoziladi: qurilma bazada yo‘q, qayta urinadigan navbat ham yo‘q.
+        }
+
+        Log::log($removed ? 'info' : 'error', 'Hikvision: o‘chirilgan qurilmaga yozilib qolgan odamni qaytarib olish', [
+            'device_id' => $device->id,
+            'employee_id' => $employee->id,
+            'removed' => $removed,
+        ]);
+    }
+
+    private function emptyingKey(Device $device): string
+    {
+        return 'hikvision.device.'.$device->id.'.emptying';
+    }
+
+    /** Tizimga bog‘langan nechta odam hali shu terminalda (o‘chirilishi kutilayotganlari ham). */
+    public function countOn(Device $device): int
+    {
+        return count($this->cardsOn($device));
+    }
+
+    /**
+     * Bo‘limidan qat’i nazar terminalga yozilgan xodimlar va o‘chirilib, hali terminaldan olinmaganlar.
+     *
+     * @return list<string>
+     */
+    private function cardsOn(Device $device): array
+    {
+        return $device->employees()->withoutGlobalScopes()->orderBy('employees.id')->pluck('employees.card')
+            ->merge(DeviceRemoval::query()
+                ->where('device_id', $device->id)
+                ->where('kind', DeviceRemoval::KIND_USER)
+                ->orderBy('id')
+                ->pluck('employee_card'))
+            ->map(fn (?string $card): string => (string) $card)
+            ->filter(fn (string $card): bool => $card !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** Odam terminaldan olindi: bog‘lanishi va kutilayotgan ishlari yopiladi. */
+    private function forgetOn(Device $device, string $card): void
+    {
+        $device->employees()->detach(
+            Employee::query()->withoutGlobalScopes()->where('card', $card)->pluck('id')->all(),
+        );
+        Cache::put($this->removedKey($device->id, $card), true, now()->addMinutes(self::REMOVED_MEMORY_MINUTES));
+        $this->waiting($device, $card)->delete();
     }
 
     /**

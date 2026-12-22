@@ -1,13 +1,13 @@
 # Tashqi API ga kirish: token va Basic
 
 [Parking API](parking-api.md) va [Integratsiya API](integration-api.md) (`/api/departments`, `/api/groups`, `/api/devices` va ularning
-`/{id}` yo‘llari ham) ga tashqi tizim **panel foydalanuvchisi** sifatida kiradi. Kirishning ikki usuli bor, ikkalasi ham ishlaydi:
+`/{id}` yo‘llari ham), qurilmalarni boshqarish ([to‘liq qo‘llanma](tashqi-tizim-integratsiyasi.md)) ga tashqi tizim **panel foydalanuvchisi** sifatida kiradi. Kirishning ikki usuli bor, ikkalasi ham ishlaydi:
 
 1. **Token (tavsiya):** email va parolni bir marta yuborib 24 soatlik token olish, keyin har so‘rovda
    `Authorization: Bearer <token>`.
 2. **Basic:** har so‘rovda `Authorization: Basic base64(email:parol)`.
 
-Ikkala usulda ham foydalanuvchi rolida API ruxsati (`Parking API` yoki `Integratsiya API`) bo‘lishi shart va u **har
+Ikkala usulda ham foydalanuvchi rolida API ruxsati (`Parking API`, `Integratsiya API` yoki `Qurilmalar API`) bo‘lishi shart va u **har
 so‘rovda** tekshiriladi. So‘rov sessiya ham, cookie ham ochmaydi.
 
 - **Kod:** `App\Http\Controllers\Api\ApiTokenController` (token), `App\Http\Middleware\AuthenticateApiUser`
@@ -30,7 +30,7 @@ Javob **201**:
 
 - `token` ni to‘liq saqlang (`15|` qismi bilan) — u boshqa ko‘rsatilmaydi.
 - `expires_at` — tizim vaqti (Toshkent). Muddat `API_TOKEN_TTL_MINUTES` (sukut 1440 = 24 soat).
-- Token faqat rolida `Parking API` yoki `Integratsiya API` ruxsati bor foydalanuvchiga beriladi.
+- Token faqat rolida `Parking API`, `Integratsiya API` yoki `Qurilmalar API` ruxsati bor foydalanuvchiga beriladi.
 - Har kirishda **yangi** token beriladi; oldingilari muddati tugaguncha ishlaydi. Tizimning bir nechta nusxasi bir-birini
   chiqarib yubormaydi.
 

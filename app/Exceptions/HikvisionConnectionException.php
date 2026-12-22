@@ -11,8 +11,10 @@ class HikvisionConnectionException extends \RuntimeException
         string $message,
         private readonly Device $device,
         ?Throwable $previous = null,
+        int $code = 0,
     ) {
-        parent::__construct($message, 0, $previous);
+        // $code — terminalning HTTP holati (javob bo‘lsa); ulanish xatosida 0.
+        parent::__construct($message, $code, $previous);
     }
 
     public static function fromThrowable(Device $device, Throwable $previous): self

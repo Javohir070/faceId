@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Tashqi API larga panel foydalanuvchisi sifatida kirish (docs/api-auth.md): `Authorization: Bearer <token>`
  * (POST /api/auth/token) yoki HTTP Basic email + parol; rolida `menu_permissions.api.<kalit>` ruxsati bo'lishi shart.
- * Route da `api.user:parking` yoki `api.user:integration` (docs/parking-api.md, docs/integration-api.md).
+ * Route da `api.user:parking`, `api.user:integration` yoki `api.user:devices` (docs/parking-api.md,
+ * docs/integration-api.md, docs/tashqi-tizim-integratsiyasi.md).
  *
  * Tekshiruv sessiyasiz: foydalanuvchi faqat shu so'rov uchun tanilar, cookie ham, sessiya ham ochilmaydi.
  * Parol tekshiruvi va xato urinish cheklovi — ApiUserLogin (token olish bilan umumiy).

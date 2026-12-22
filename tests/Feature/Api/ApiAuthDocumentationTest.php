@@ -55,6 +55,39 @@ class ApiAuthDocumentationTest extends TestCase
         $this->assertSame($kutilgan, $yollar['/groups/{id}']['get']['security'] ?? null, 'groups/{id}');
     }
 
+    /** Qurilmalarni boshqarish va sinxronlash yo'llari: kirish maydoni va so'rov maydonlari sahifada ko'rinadi. */
+    public function test_qurilma_va_sinxronlash_yollari_hujjatda(): void
+    {
+        $hujjat = $this->hujjat();
+        $kutilgan = [['bearerAuth' => []], ['basicAuth' => []]];
+
+        foreach ([
+            '/categories' => ['get'],
+            '/devices' => ['post'],
+            '/devices/{id}' => ['patch', 'delete'],
+            '/devices/{id}/connect' => ['post'],
+            '/devices/{id}/sync' => ['post'],
+            '/integration/employees/{jshshir}/sync' => ['post'],
+        ] as $yol => $metodlar) {
+            foreach ($metodlar as $metod) {
+                $this->assertSame($kutilgan, $hujjat['paths'][$yol][$metod]['security'] ?? null, "{$metod} {$yol}");
+            }
+        }
+
+        $maydonlar = ['name', 'category_id', 'ip', 'port', 'use_https', 'login', 'password', 'type'];
+        $qoshish = $this->tana($hujjat, '/devices', 'post');
+        $tahrirlash = $this->tana($hujjat, '/devices/{id}', 'patch');
+
+        $this->assertEqualsCanonicalizing($maydonlar, array_keys($qoshish['properties']));
+        $this->assertEqualsCanonicalizing(['name', 'category_id', 'ip', 'login', 'password', 'type'], $qoshish['required']);
+        $this->assertSame(['entry', 'exit', 'both'], $qoshish['properties']['type']['enum']);
+        // Tahrirlashda hamma maydon ixtiyoriy.
+        $this->assertEqualsCanonicalizing($maydonlar, array_keys($tahrirlash['properties'] ?? []));
+        $this->assertSame([], $tahrirlash['required'] ?? []);
+        $this->assertArrayHasKey('after', $this->tana($hujjat, '/devices/{id}/sync', 'post')['properties']);
+        $this->assertContains('remove_employees', array_column($hujjat['paths']['/devices/{id}']['delete']['parameters'], 'name'));
+    }
+
     /** Integratsiya ro'yxatida `status` filtri — to'rtala muddat holati bilan. */
     public function test_royxatda_holat_parametri(): void
     {
@@ -83,6 +116,21 @@ class ApiAuthDocumentationTest extends TestCase
 
         $this->assertArrayNotHasKey('security', $yollar['/legacy']['post']);
         $this->assertArrayNotHasKey('security', $yollar['/v1/employees']['get']);
+    }
+
+    /**
+     * So'rov tanasining sxemasi (`$ref` bo'lsa ochib).
+     *
+     * @param  array<string, mixed>  $hujjat
+     * @return array<string, mixed>
+     */
+    private function tana(array $hujjat, string $yol, string $metod): array
+    {
+        $sxema = $hujjat['paths'][$yol][$metod]['requestBody']['content']['application/json']['schema'] ?? [];
+
+        return isset($sxema['$ref'])
+            ? $hujjat['components']['schemas'][basename($sxema['$ref'])]
+            : $sxema;
     }
 
     /**

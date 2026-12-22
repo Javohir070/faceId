@@ -2,11 +2,15 @@
 
 namespace App\Services\Hikvision;
 
+use App\Exceptions\HikvisionConnectionException;
 use App\Models\Device;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
 
 class IsapiClient
 {
@@ -16,6 +20,7 @@ class IsapiClient
             'auth' => [$device->user, $device->password, 'digest'],
             'connect_timeout' => config('hikvision.connect_timeout', 5),
             'timeout' => config('hikvision.timeout', 10),
+            'allow_redirects' => ['on_redirect' => $this->sameHostOnly($device)],
         ];
 
         if ($device->use_https) {
@@ -23,6 +28,23 @@ class IsapiClient
         }
 
         return Http::withOptions($options)->acceptJson();
+    }
+
+    /**
+     * Terminalning HTTP → HTTPS yo‘naltirishi ishlayveradi, boshqa manzilga esa yo‘q: terminal o‘rniga qo‘yilgan server
+     * so‘rovni serverning o‘ziga yoki ichki xizmatlarga burib yubora olmasin (App\Rules\TerminalIp ni chetlab).
+     */
+    private function sameHostOnly(Device $device): \Closure
+    {
+        return function (RequestInterface $request, ResponseInterface $response, UriInterface $uri) use ($device): void {
+            if ($uri->getHost() !== $request->getUri()->getHost()) {
+                throw new HikvisionConnectionException(
+                    'Qurilma so‘rovni boshqa manzilga yo‘naltirdi.',
+                    $device,
+                    code: $response->getStatusCode(),
+                );
+            }
+        };
     }
 
     public function baseUrl(Device $device): string

@@ -4,6 +4,10 @@ Boshqa tizimlar shu API orqali Biocontrol’ga **xodim qo‘shadi, tahrirlaydi, 
 o‘z bo‘limi **xodimlarini**, tashkilotdagi **bo‘limlar** va **guruhlarni**, o‘ziga biriktirilgan **terminallarni**
 oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 
+> Tashqi tizimni boshidan oxirigacha ulash (terminal qo‘shish, tekshirish, o‘chirish, xodimlar, sinxronlash, `curl`
+> namunalari) — [tashqi-tizim-integratsiyasi.md](tashqi-tizim-integratsiyasi.md). Bu hujjat — xodim va ro‘yxat
+> yo‘llarining batafsil ma’lumotnomasi.
+
 | Amal | Manzil | Kimniki |
 |---|---|---|
 | [Xodim qo‘shish](#post-apiintegrationemployees--qoshish) | `POST /api/integration/employees` | o‘z bo‘limiga |
@@ -18,6 +22,10 @@ oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 | [Guruh va uning xodimlari](#get-apigroupsid--guruh-va-uning-xodimlari) | `GET /api/groups/{id}` | faqat o‘z bo‘limi guruhi (boshqasi 403) |
 | [Terminallar](#get-apidevices--foydalanuvchining-terminallari) | `GET /api/devices` | foydalanuvchiga biriktirilganlar |
 | [Bitta terminal](#get-apidevicesid--bitta-terminal) | `GET /api/devices/{id}` | faqat o‘ziniki (boshqasi 404) |
+| [Xodimni terminallarga qayta yuborish](tashqi-tizim-integratsiyasi.md#72-bitta-xodimni-hamma-terminallarga) | `POST /api/integration/employees/{jshshir}/sync` | o‘z bo‘limi |
+| [Hamma xodimni bitta terminalga](tashqi-tizim-integratsiyasi.md#71-hamma-xodimni-bitta-terminalga) | `POST /api/devices/{id}/sync` | o‘z bo‘limi, o‘z terminali |
+| [Qurilma toifalari](tashqi-tizim-integratsiyasi.md#51-qurilma-toifalari) | `GET /api/categories` | butun tashkilot |
+| [Terminal qo‘shish, ulash, tahrirlash, o‘chirish](tashqi-tizim-integratsiyasi.md#5-qurilmalar) | `/api/devices` | alohida `Qurilmalar API` ruxsati |
 
 “Kimniki” — bo‘limli foydalanuvchi uchun. **Super-admin** hamma `GET` yo‘llarida butun tashkilotni ko‘radi, lekin
 yoza olmaydi ([pastda](#super-admin--faqat-oqish)).
@@ -98,7 +106,7 @@ Javob **201**:
 - Terminalda shu JSHSHIR bilan boshqa tizim yozgan foydalanuvchi bo‘lsa, u ustidan yoziladi (o‘chirishda — o‘chadi):
   terminallar umumiy, JSHSHIR esa terminalda xodim raqami.
 - Terminal xatosi xodimni bekor qilmaydi: xodim bazada qoladi. `skipped` va `failed` terminalga xodim **keyin o‘zi
-  yozilmaydi**: terminal ishlay boshlagach, xuddi shu xodimga `PUT` yuboring (masalan bo‘sh `{}`).
+  yozilmaydi**: terminal ishlay boshlagach, xuddi shu xodimga `POST …/{jshshir}/sync` yuboring.
 - Xodim terminallarga navbat bilan, shu so‘rovning o‘zida yoziladi: terminal ko‘p bo‘lsa javob cho‘ziladi. Mijozda kutish
   vaqtini kamida 60 soniya qiling. Javob kelmay qolsa (masalan 504), xodim bazaga yozilgan bo‘lishi mumkin:
   `GET …/{jshshir}` bilan tekshiring va `POST` ni emas (JSHSHIR band — 422), `PUT` ni yuboring.
@@ -429,7 +437,7 @@ yo‘llarini ishlatadi va **butun tashkilotni** ko‘radi:
 - `GET /api/departments`, `GET /api/groups` — bo‘limli foydalanuvchidagidek;
 - `GET /api/devices`, `GET /api/devices/{id}` — tizimdagi **hamma** terminallar (panel’dagidek).
 
-Yozish (`POST`, `PUT`/`PATCH`, `extend`, `DELETE`) super-admin uchun **403** `SUPER_ADMIN`: super-admin uchun bo‘lim va
+Yozish (`POST`, `PUT`/`PATCH`, `extend`, `sync`, `DELETE`) super-admin uchun **403** `SUPER_ADMIN`: super-admin uchun bo‘lim va
 terminal cheklovlari ishlamaydi, xodim tizimdagi hamma terminallarga — boshqa tizimlarnikiga ham — yozilib ketardi.
 
 ## Xatolar

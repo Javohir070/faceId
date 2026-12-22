@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ApiTokenController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\GroupController;
@@ -80,6 +81,9 @@ Route::middleware('api.user:integration')
             Route::post('/employees/{jshshir}/extend', [IntegrationEmployeeController::class, 'extend'])
                 ->where('jshshir', '[0-9]+')
                 ->name('employees.extend');
+            Route::post('/employees/{jshshir}/sync', [IntegrationEmployeeController::class, 'sync'])
+                ->where('jshshir', '[0-9]+')
+                ->name('employees.sync');
             Route::delete('/employees/{jshshir}', [IntegrationEmployeeController::class, 'destroy'])
                 ->where('jshshir', '[0-9]+')
                 ->name('employees.destroy');
@@ -103,7 +107,35 @@ Route::middleware(['api.user:integration', EnsureApiUserHasDepartment::class.':r
     Route::get('/devices/{id}', [DeviceController::class, 'show'])
         ->whereNumber('id')
         ->name('api.devices.show');
+    // Qurilma toifalari: qurilma qo‘shishda `category_id`.
+    Route::get('/categories', [CategoryController::class, 'index'])->name('api.categories');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Qurilmalarni boshqarish — tashqi tizim terminal qo‘shadi, tekshiradi, o‘chiradi
+|--------------------------------------------------------------------------
+| Alohida `Qurilmalar API` ruxsati: ro‘yxatdagi terminal IP’sidan kelgan kirish-chiqishga tizim ishonadi. Super-admin
+| va bo‘limsiz foydalanuvchi — 403. Batafsil: docs/tashqi-tizim-integratsiyasi.md.
+*/
+Route::middleware(['api.user:devices', EnsureApiUserHasDepartment::class])->group(function (): void {
+    Route::post('/devices', [DeviceController::class, 'store'])->name('api.devices.store');
+    Route::patch('/devices/{id}', [DeviceController::class, 'update'])
+        ->whereNumber('id')
+        ->name('api.devices.update');
+    Route::post('/devices/{id}/connect', [DeviceController::class, 'connect'])
+        ->whereNumber('id')
+        ->name('api.devices.connect');
+    Route::delete('/devices/{id}', [DeviceController::class, 'destroy'])
+        ->whereNumber('id')
+        ->name('api.devices.destroy');
+});
+
+// Bo‘lim xodimlarini bitta terminalga yuborish: xodim yozish huquqi (`Integratsiya API`) yetadi.
+Route::post('/devices/{id}/sync', [DeviceController::class, 'sync'])
+    ->middleware(['api.user:integration', EnsureApiUserHasDepartment::class])
+    ->whereNumber('id')
+    ->name('api.devices.sync');
 
 /*
 |--------------------------------------------------------------------------
