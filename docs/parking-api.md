@@ -39,13 +39,13 @@ so‘rovdayoq 401 yoki 403 qaytadi.
 
 | Parametr | Majburiy | Izoh |
 |---|---|---|
-| `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `Sabur`, `32610883`). 100 belgigacha |
+| `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `Sabur`, `12345678`). 100 belgigacha |
 | `limit` | yo‘q | Sukut 200, eng ko‘pi 1000 |
 | `page` | yo‘q | Sukut 1 |
 
 ```json
 {"ok": true, "count": 1, "total": 412, "page": 1, "limit": 200, "has_more": true, "employees": [
-  {"id": 1344, "fish": "Aminov Sabur Muxtarovich", "jshshir": "32610883420049"}
+  {"id": 1344, "fish": "Aminov Sabur Muxtarovich", "jshshir": "12345678901234"}
 ]}
 ```
 

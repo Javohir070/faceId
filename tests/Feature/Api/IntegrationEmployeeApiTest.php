@@ -96,7 +96,7 @@ class IntegrationEmployeeApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('ok', true);
 
-        $xodim = Employee::withoutGlobalScopes()->where('card', '32610883420049')->firstOrFail();
+        $xodim = Employee::withoutGlobalScopes()->where('card', '12345678901234')->firstOrFail();
 
         $this->assertSame('Aminov Sabur Muxtarovich', $xodim->name);
         $this->assertSame($this->bolim->id, $xodim->department_id);
@@ -111,7 +111,7 @@ class IntegrationEmployeeApiTest extends TestCase
 
         $this->assertSame([
             'id' => $xodim->id,
-            'jshshir' => '32610883420049',
+            'jshshir' => '12345678901234',
             'fish' => 'Aminov Sabur Muxtarovich',
             'last_name' => 'Aminov',
             'first_name' => 'Sabur',
@@ -152,7 +152,7 @@ class IntegrationEmployeeApiTest extends TestCase
             ->assertJsonPath('terminals.0.status', 'failed')
             ->assertJsonPath('terminals.0.message', 'Terminal bilan aloqa uzildi');
 
-        $this->assertTrue(Employee::withoutGlobalScopes()->where('card', '32610883420049')->exists());
+        $this->assertTrue(Employee::withoutGlobalScopes()->where('card', '12345678901234')->exists());
     }
 
     public function test_oflayn_terminal_xabari_ozbekcha(): void
@@ -206,7 +206,7 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->tahrirla($admin, '11111111111111', ['last_name' => 'Buzildi'])->assertForbidden();
         $this->ochir($admin, '11111111111111')->assertForbidden();
 
-        $this->assertFalse(Employee::withoutGlobalScopes()->where('card', '32610883420049')->exists());
+        $this->assertFalse(Employee::withoutGlobalScopes()->where('card', '12345678901234')->exists());
         $this->assertModelExists($begona);
         $this->assertSame('Aminov', $begona->fresh()->last_name);
     }
@@ -278,7 +278,7 @@ class IntegrationEmployeeApiTest extends TestCase
     public function test_mavjud_jshshir_422(): void
     {
         $this->terminalYozilmasin();
-        Employee::factory()->create(['card' => '32610883420049', 'department_id' => Department::factory()->create()->id]);
+        Employee::factory()->create(['card' => '12345678901234', 'department_id' => Department::factory()->create()->id]);
 
         $this->qosh($this->apiUser())
             ->assertUnprocessable()
@@ -325,7 +325,7 @@ class IntegrationEmployeeApiTest extends TestCase
 
         $this->qosh($this->apiUser(), ['face' => 'data:image/png;base64,'.self::FACE])->assertCreated();
 
-        $xodim = Employee::withoutGlobalScopes()->where('card', '32610883420049')->firstOrFail();
+        $xodim = Employee::withoutGlobalScopes()->where('card', '12345678901234')->firstOrFail();
         $this->assertSame(self::FACE, Face::query()->where('employee_id', $xodim->id)->value('face'));
     }
 
@@ -340,7 +340,7 @@ class IntegrationEmployeeApiTest extends TestCase
         Log::shouldHaveReceived('info')
             ->withArgs(fn (string $xabar, array $kontekst = []): bool => str_contains($xabar, 'Integratsiya API')
                 && ($kontekst['user_id'] ?? null) === $user->id
-                && ! str_contains(json_encode($kontekst), '32610883420049'))
+                && ! str_contains(json_encode($kontekst), '12345678901234'))
             ->once();
     }
 
@@ -477,7 +477,7 @@ class IntegrationEmployeeApiTest extends TestCase
                 ['id' => $begona->id, 'name' => 'Boshqa tizim', 'status' => 'success', 'message' => 'O‘chirildi'],
             ]);
 
-        $this->assertSame([[$oziniki->id, '32610883420049'], [$begona->id, '32610883420049']], $ochirilgan->chaqiriqlar);
+        $this->assertSame([[$oziniki->id, '12345678901234'], [$begona->id, '12345678901234']], $ochirilgan->chaqiriqlar);
         $this->assertModelMissing($xodim);
         Queue::assertNothingPushed();
     }
@@ -639,7 +639,7 @@ class IntegrationEmployeeApiTest extends TestCase
 
         $this->assertSame([
             'id' => $xodim->id,
-            'jshshir' => '32610883420049',
+            'jshshir' => '12345678901234',
             'fish' => 'Aminov Sabur Muxtarovich',
             'last_name' => 'Aminov',
             'first_name' => 'Sabur',
@@ -658,14 +658,14 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->terminalYozilmasin();
         $user = $this->apiUser();
         $this->mavjudXodim();
-        Employee::factory()->create(['name' => 'Karimova Dilnoza', 'card' => '42201995510012', 'department_id' => $this->bolim->id]);
+        Employee::factory()->create(['name' => 'Karimova Dilnoza', 'card' => '43210987654321', 'department_id' => $this->bolim->id]);
 
         $this->royxat($user, '?search=Dilnoza')
             ->assertOk()
             ->assertJsonPath('total', 1)
-            ->assertJsonPath('employees.0.jshshir', '42201995510012');
+            ->assertJsonPath('employees.0.jshshir', '43210987654321');
 
-        $this->royxat($user, '?search=3261088')
+        $this->royxat($user, '?search=1234567')
             ->assertOk()
             ->assertJsonPath('total', 1)
             ->assertJsonPath('employees.0.fish', 'Aminov Sabur Muxtarovich');
@@ -739,18 +739,18 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->terminalYozilmasin();
         $this->mavjudXodim();
         $fond = Department::factory()->create();
-        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $fond->id]);
+        Employee::factory()->create(['card' => '43210987654321', 'department_id' => $fond->id]);
         $user = $this->apiUser();
 
         $this->royxat($user, '?department_id='.$this->bolim->id)
             ->assertOk()
             ->assertJsonPath('total', 1)
-            ->assertJsonPath('employees.0.jshshir', '32610883420049');
+            ->assertJsonPath('employees.0.jshshir', '12345678901234');
 
         $javob = $this->royxat($user, '?department_id='.$fond->id)
             ->assertForbidden()
             ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
-        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+        $this->assertStringNotContainsString('43210987654321', $javob->getContent());
 
         $this->royxat($user, '?department_id=abc')
             ->assertUnprocessable()
@@ -794,13 +794,13 @@ class IntegrationEmployeeApiTest extends TestCase
     {
         $this->terminalYozilmasin();
         $begonaGuruh = Group::factory()->create(['department_id' => Department::factory()->create()->id]);
-        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $begonaGuruh->department_id, 'group_id' => $begonaGuruh->id]);
+        Employee::factory()->create(['card' => '43210987654321', 'department_id' => $begonaGuruh->department_id, 'group_id' => $begonaGuruh->id]);
 
         $javob = $this->royxat($this->apiUser(), '?group_id='.$begonaGuruh->id)
             ->assertForbidden()
             ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
 
-        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+        $this->assertStringNotContainsString('43210987654321', $javob->getContent());
     }
 
     public function test_super_admin_istalgan_guruh_boyicha_filtrlaydi(): void
@@ -831,7 +831,7 @@ class IntegrationEmployeeApiTest extends TestCase
         $basic = $this->basic($admin);
 
         foreach ([
-            $this->postJson(self::URL, $this->payload(['jshshir' => '42201995510012']), $basic),
+            $this->postJson(self::URL, $this->payload(['jshshir' => '43210987654321']), $basic),
             $this->putJson(self::URL.'/'.$xodim->card, ['last_name' => 'Buzildi'], $basic),
             $this->patchJson(self::URL.'/'.$xodim->card, ['last_name' => 'Buzildi'], $basic),
             $this->postJson(self::URL.'/'.$xodim->card.'/extend', ['valid_to' => '2099-12-31 23:59:59'], $basic),
@@ -915,7 +915,7 @@ class IntegrationEmployeeApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('ok', true)
             ->assertJsonPath('employee.id', $xodim->id)
-            ->assertJsonPath('employee.jshshir', '32610883420049')
+            ->assertJsonPath('employee.jshshir', '12345678901234')
             ->assertJsonPath('employee.valid_from', '2026-12-01 00:00:00')
             ->assertJsonPath('employee.valid_to', '2028-12-31 23:59:59')
             ->assertJsonPath('employee.status', 'active');
@@ -1084,7 +1084,7 @@ class IntegrationEmployeeApiTest extends TestCase
             ->withArgs(fn (string $xabar, array $kontekst = []): bool => $xabar === 'Integratsiya API: xodim muddati uzaytirildi'
                 && ($kontekst['user_id'] ?? null) === $user->id
                 && ($kontekst['employee_id'] ?? null) === $xodim->id
-                && ! str_contains(json_encode($kontekst), '32610883420049'))
+                && ! str_contains(json_encode($kontekst), '12345678901234'))
             ->once();
     }
 
@@ -1112,11 +1112,11 @@ class IntegrationEmployeeApiTest extends TestCase
 
         $this->travelTo('2027-01-10 12:00:00');
 
-        $javob = $this->korsat($user, '32610883420049')->assertOk()->assertJsonPath('ok', true);
+        $javob = $this->korsat($user, '12345678901234')->assertOk()->assertJsonPath('ok', true);
 
         $this->assertSame([
             'id' => $xodim->id,
-            'jshshir' => '32610883420049',
+            'jshshir' => '12345678901234',
             'fish' => 'Aminov Sabur Muxtarovich',
             'last_name' => $xodim->last_name,
             'first_name' => $xodim->first_name,
@@ -1148,7 +1148,7 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->mavjudXodim();
         $this->travelTo('2026-11-25 12:00:00');
 
-        $this->korsat($this->apiUser(), '32610883420049')
+        $this->korsat($this->apiUser(), '12345678901234')
             ->assertOk()
             ->assertJsonPath('employee.group', null)
             ->assertJsonPath('employee.status', 'upcoming')
@@ -1164,7 +1164,7 @@ class IntegrationEmployeeApiTest extends TestCase
         $xodim = $this->mavjudXodim();
         Face::factory()->create(['employee_id' => $xodim->id, 'face' => 'data:image/jpeg;base64,'.self::FACE]);
 
-        $this->korsat($this->apiUser(), '32610883420049')
+        $this->korsat($this->apiUser(), '12345678901234')
             ->assertOk()
             ->assertJsonPath('employee.face', 'data:image/jpeg;base64,'.self::FACE);
     }
@@ -1175,7 +1175,7 @@ class IntegrationEmployeeApiTest extends TestCase
         $user = $this->apiUser();
         $this->mavjudXodim(Department::factory()->create());
 
-        $this->korsat($user, '32610883420049')->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
+        $this->korsat($user, '12345678901234')->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
         $this->korsat($user, '99999999999999')->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
     }
 
@@ -1184,8 +1184,8 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->terminalYozilmasin();
         $this->mavjudXodim();
 
-        $this->korsat($this->apiUser(bolimId: null), '32610883420049')->assertForbidden()->assertJsonPath('error.code', 'NO_DEPARTMENT');
-        $this->korsat($this->apiUser(ruxsatlar: ['Parking API']), '32610883420049')->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        $this->korsat($this->apiUser(bolimId: null), '12345678901234')->assertForbidden()->assertJsonPath('error.code', 'NO_DEPARTMENT');
+        $this->korsat($this->apiUser(ruxsatlar: ['Parking API']), '12345678901234')->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
     }
 
     public function test_super_admin_istalgan_bolim_xodimini_koradi(): void
@@ -1193,7 +1193,7 @@ class IntegrationEmployeeApiTest extends TestCase
         $this->terminalYozilmasin();
         $begona = $this->mavjudXodim(Department::factory()->create());
 
-        $this->korsat($this->superAdmin(), '32610883420049')
+        $this->korsat($this->superAdmin(), '12345678901234')
             ->assertOk()
             ->assertJsonPath('employee.id', $begona->id)
             ->assertJsonPath('employee.department_id', $begona->department_id);
@@ -1213,7 +1213,7 @@ class IntegrationEmployeeApiTest extends TestCase
     {
         return Employee::factory()->create([
             'name' => 'Aminov Sabur Muxtarovich',
-            'card' => '32610883420049',
+            'card' => '12345678901234',
             'department_id' => ($bolim ?? $this->bolim)->id,
             'schedule_id' => $this->jadval->id,
             'valid_from_dt' => '2026-12-01 00:00:00',
@@ -1283,7 +1283,7 @@ class IntegrationEmployeeApiTest extends TestCase
         return [
             'last_name' => 'Aminov',
             'first_name' => 'Sabur',
-            'jshshir' => '32610883420049',
+            'jshshir' => '12345678901234',
             'gender' => 1,
             'valid_from' => '2026-12-01 00:00:00',
             'valid_to' => '2027-12-01 23:59:59',

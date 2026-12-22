@@ -41,7 +41,7 @@ Noto‘g‘ri qiymat — Laravel’ning 422 javobi.
 
 ```json
 {"ok": true, "count": 1, "total": 412, "page": 1, "limit": 200, "has_more": true,
- "employees": [{"id": 1344, "fish": "Aminov Sabur Muxtarovich", "jshshir": "32610883420049"}]}
+ "employees": [{"id": 1344, "fish": "Aminov Sabur Muxtarovich", "jshshir": "12345678901234"}]}
 ```
 
 Tartib — `id` bo‘yicha. Muddati tugagan xodimlar ham chiqadi (foydalanuvchi “faqat faol” filtrini tanlamadi).

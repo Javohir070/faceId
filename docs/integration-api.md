@@ -87,7 +87,7 @@ Javob **201**:
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": null, "department_id": 13, "group_id": null,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"},
@@ -122,7 +122,7 @@ bo‘yicha tartiblangan.
 
 | Parametr | Majburiy | Izoh |
 |---|---|---|
-| `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `32610883`). 100 belgigacha |
+| `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `12345678`). 100 belgigacha |
 | `status` | yo‘q | Amal qilish muddati holati: `expired`, `expiring`, `active`, `upcoming` (pastda). Boshqa qiymat — 422 |
 | `department_id` | yo‘q | Faqat shu bo‘lim xodimlari. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi id si, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan bo‘lim (bunday bo‘lim yo‘q — bo‘sh ro‘yxat). Son bo‘lmasa — 422 |
 | `group_id` | yo‘q | Faqat shu guruhda turgan xodimlar, ichki (bola) guruhlardagilarsiz. Guruh id sini `GET /api/groups` dan oling. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi guruhi, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan guruh. Bunday guruh yo‘q — bo‘sh ro‘yxat; son bo‘lmasa — 422 |
@@ -131,7 +131,7 @@ bo‘yicha tartiblangan.
 
 ```json
 {"ok": true, "count": 1, "total": 87, "page": 1, "limit": 200, "has_more": false,
- "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employees": [{"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
                 "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
                 "position": null, "department_id": 13, "group_id": null,
                 "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
@@ -163,7 +163,7 @@ JSHSHIR bo‘yicha xodimning tizimdagi ma’lumotlari. Xodim yo‘q yoki boshqa 
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": "Hisobchi", "department_id": 13, "group_id": 40,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59",
@@ -229,7 +229,7 @@ yozilgan bo‘lsa, ularda **eski muddat qoladi** va xodim u yerdan o‘tolmaydi 
 ```bash
 curl -u "integratsiya@example.uz:<parol>" -H "Content-Type: application/json" \
   -d '{"valid_to":"2027-12-31 23:59:59"}' \
-  https://<server>/api/integration/employees/32610883420049/extend
+  https://<server>/api/integration/employees/12345678901234/extend
 ```
 
 Javob **200** — `employee` ro‘yxatdagi maydonlar va yangi holat `status` bilan (`GET …/{jshshir}` dagi kabi: `active`,
@@ -237,7 +237,7 @@ Javob **200** — `employee` ro‘yxatdagi maydonlar va yangi holat `status` bil
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": null, "department_id": 13, "group_id": null,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-31 23:59:59",
@@ -317,7 +317,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/departments/13
 {"ok": true,
  "department": {"id": 13, "name": "Agentlik", "employees_count": 101, "groups_count": 29},
  "count": 1, "total": 1, "page": 1, "limit": 200, "has_more": false,
- "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employees": [{"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
                 "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
                 "position": null, "department_id": 13, "group_id": null,
                 "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
@@ -363,7 +363,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups/40?stat
 {"ok": true,
  "group": {"id": 40, "name": "Boshqarma", "department_id": 13, "parent_id": null, "employees_count": 12},
  "count": 1, "total": 1, "page": 1, "limit": 200, "has_more": false,
- "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employees": [{"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
                 "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
                 "position": null, "department_id": 13, "group_id": 40,
                 "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
@@ -466,7 +466,7 @@ o‘chmagan xodim — `warning`): `user_id` va `employee_id`. Bu audit qatorlari
 
 ```bash
 curl -u "integratsiya@example.uz:<parol>" -H "Content-Type: application/json" \
-  -d '{"last_name":"Aminov","first_name":"Sabur","jshshir":"32610883420049","gender":1,"valid_from":"2026-12-01","valid_to":"2027-12-01 23:59:59","face":"<base64>"}' \
+  -d '{"last_name":"Aminov","first_name":"Sabur","jshshir":"12345678901234","gender":1,"valid_from":"2026-12-01","valid_to":"2027-12-01 23:59:59","face":"<base64>"}' \
   https://<server>/api/integration/employees
 ```
 

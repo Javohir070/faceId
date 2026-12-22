@@ -86,7 +86,7 @@ Daraxt `parent_id` orqali yig‘iladi; ildiz guruhda u `null`.
 
 ```json
 {"ok": true, "count": 1, "total": 101, "page": 1, "limit": 200, "has_more": false, "employees": [
-  {"id": 1344, "card": "32610883420049", "name": "Aminov Sabur Muxtarovich",
+  {"id": 1344, "card": "12345678901234", "name": "Aminov Sabur Muxtarovich",
    "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich",
    "gender": 1, "position": null,
    "department_id": 13, "department": "Agentlik",

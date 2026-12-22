@@ -106,13 +106,13 @@ class ApiGroupsTest extends TestCase
     public function test_boshqa_bolim_guruhi_403_yoq_guruh_404(): void
     {
         [$agentlik, , , , $kassa] = $this->tuzilma();
-        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $kassa->department_id, 'group_id' => $kassa->id]);
+        Employee::factory()->create(['card' => '43210987654321', 'department_id' => $kassa->department_id, 'group_id' => $kassa->id]);
         $user = $this->apiUser($agentlik->id);
 
         $javob = $this->getJson(self::URL.'/'.$kassa->id, $this->basic($user))
             ->assertForbidden()
             ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
-        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+        $this->assertStringNotContainsString('43210987654321', $javob->getContent());
 
         $this->getJson(self::URL.'/999999', $this->basic($user))
             ->assertNotFound()
