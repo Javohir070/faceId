@@ -8,6 +8,7 @@ use App\Http\Requests\ExtendIntegrationEmployeeRequest;
 use App\Http\Requests\ListIntegrationEmployeesRequest;
 use App\Http\Requests\ShowIntegrationEmployeeRequest;
 use App\Http\Requests\StoreIntegrationEmployeeRequest;
+use App\Http\Requests\SyncIntegrationEmployeeRequest;
 use App\Http\Requests\UpdateIntegrationEmployeeRequest;
 use App\Services\IntegrationEmployeeService;
 use Illuminate\Http\JsonResponse;
@@ -133,6 +134,29 @@ class IntegrationEmployeeController extends Controller
                 'status' => $natija['employee']->validityStatus(),
             ],
             'terminals' => $natija['terminals'],
+        ]);
+    }
+
+    /** Xodimni o'zgartirmasdan terminallarga qayta yuborish (terminal oflayn bo'lgan yoki yangi qo'shilgan bo'lsa). */
+    public function sync(SyncIntegrationEmployeeRequest $request): JsonResponse
+    {
+        $xodim = $request->employee();
+
+        if ($xodim->erp_deactivated_at !== null) {
+            return $this->xato('EMPLOYEE_INACTIVE', 'Bu xodim ERP da faol emas, terminalga yuborilmaydi.', 409);
+        }
+
+        $terminallar = $this->integration->pushToTerminals($xodim);
+
+        Log::info('Integratsiya API: xodim terminallarga qayta yuborildi', [
+            'user_id' => $request->user()->id,
+            'employee_id' => $xodim->id,
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'employee' => $this->integration->employeePayload($xodim),
+            'terminals' => $terminallar,
         ]);
     }
 

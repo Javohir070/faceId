@@ -4,6 +4,10 @@ Boshqa tizimlar shu API orqali Biocontrol’ga **xodim qo‘shadi, tahrirlaydi, 
 o‘z bo‘limi **xodimlarini**, tashkilotdagi **bo‘limlar** va **guruhlarni**, o‘ziga biriktirilgan **terminallarni**
 oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 
+> Tashqi tizimni boshidan oxirigacha ulash (terminal qo‘shish, tekshirish, o‘chirish, xodimlar, sinxronlash, `curl`
+> namunalari) — [tashqi-tizim-integratsiyasi.md](tashqi-tizim-integratsiyasi.md). Bu hujjat — xodim va ro‘yxat
+> yo‘llarining batafsil ma’lumotnomasi.
+
 | Amal | Manzil | Kimniki |
 |---|---|---|
 | [Xodim qo‘shish](#post-apiintegrationemployees--qoshish) | `POST /api/integration/employees` | o‘z bo‘limiga |
@@ -18,6 +22,10 @@ oladi. Hammasi bitta foydalanuvchi va bitta kirish bilan ishlaydi.
 | [Guruh va uning xodimlari](#get-apigroupsid--guruh-va-uning-xodimlari) | `GET /api/groups/{id}` | faqat o‘z bo‘limi guruhi (boshqasi 403) |
 | [Terminallar](#get-apidevices--foydalanuvchining-terminallari) | `GET /api/devices` | foydalanuvchiga biriktirilganlar |
 | [Bitta terminal](#get-apidevicesid--bitta-terminal) | `GET /api/devices/{id}` | faqat o‘ziniki (boshqasi 404) |
+| [Xodimni terminallarga qayta yuborish](tashqi-tizim-integratsiyasi.md#72-bitta-xodimni-hamma-terminallarga) | `POST /api/integration/employees/{jshshir}/sync` | o‘z bo‘limi |
+| [Hamma xodimni bitta terminalga](tashqi-tizim-integratsiyasi.md#71-hamma-xodimni-bitta-terminalga) | `POST /api/devices/{id}/sync` | o‘z bo‘limi, o‘z terminali |
+| [Qurilma toifalari](tashqi-tizim-integratsiyasi.md#51-qurilma-toifalari) | `GET /api/categories` | butun tashkilot |
+| [Terminal qo‘shish, ulash, tahrirlash, o‘chirish](tashqi-tizim-integratsiyasi.md#5-qurilmalar) | `/api/devices` | alohida `Qurilmalar API` ruxsati |
 
 “Kimniki” — bo‘limli foydalanuvchi uchun. **Super-admin** hamma `GET` yo‘llarida butun tashkilotni ko‘radi, lekin
 yoza olmaydi ([pastda](#super-admin--faqat-oqish)).
@@ -79,7 +87,7 @@ Javob **201**:
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": null, "department_id": 13, "group_id": null,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"},
@@ -98,7 +106,7 @@ Javob **201**:
 - Terminalda shu JSHSHIR bilan boshqa tizim yozgan foydalanuvchi bo‘lsa, u ustidan yoziladi (o‘chirishda — o‘chadi):
   terminallar umumiy, JSHSHIR esa terminalda xodim raqami.
 - Terminal xatosi xodimni bekor qilmaydi: xodim bazada qoladi. `skipped` va `failed` terminalga xodim **keyin o‘zi
-  yozilmaydi**: terminal ishlay boshlagach, xuddi shu xodimga `PUT` yuboring (masalan bo‘sh `{}`).
+  yozilmaydi**: terminal ishlay boshlagach, xuddi shu xodimga `POST …/{jshshir}/sync` yuboring.
 - Xodim terminallarga navbat bilan, shu so‘rovning o‘zida yoziladi: terminal ko‘p bo‘lsa javob cho‘ziladi. Mijozda kutish
   vaqtini kamida 60 soniya qiling. Javob kelmay qolsa (masalan 504), xodim bazaga yozilgan bo‘lishi mumkin:
   `GET …/{jshshir}` bilan tekshiring va `POST` ni emas (JSHSHIR band — 422), `PUT` ni yuboring.
@@ -114,7 +122,7 @@ bo‘yicha tartiblangan.
 
 | Parametr | Majburiy | Izoh |
 |---|---|---|
-| `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `32610883`). 100 belgigacha |
+| `search` | yo‘q | FISH yoki JSHSHIR ichidan qidiradi (`Aminov`, `12345678`). 100 belgigacha |
 | `status` | yo‘q | Amal qilish muddati holati: `expired`, `expiring`, `active`, `upcoming` (pastda). Boshqa qiymat — 422 |
 | `department_id` | yo‘q | Faqat shu bo‘lim xodimlari. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi id si, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan bo‘lim (bunday bo‘lim yo‘q — bo‘sh ro‘yxat). Son bo‘lmasa — 422 |
 | `group_id` | yo‘q | Faqat shu guruhda turgan xodimlar, ichki (bola) guruhlardagilarsiz. Guruh id sini `GET /api/groups` dan oling. Bo‘limli foydalanuvchi — faqat o‘z bo‘limi guruhi, boshqasi 403 `OTHER_DEPARTMENT`; super-admin — istalgan guruh. Bunday guruh yo‘q — bo‘sh ro‘yxat; son bo‘lmasa — 422 |
@@ -123,7 +131,7 @@ bo‘yicha tartiblangan.
 
 ```json
 {"ok": true, "count": 1, "total": 87, "page": 1, "limit": 200, "has_more": false,
- "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employees": [{"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
                 "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
                 "position": null, "department_id": 13, "group_id": null,
                 "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
@@ -155,7 +163,7 @@ JSHSHIR bo‘yicha xodimning tizimdagi ma’lumotlari. Xodim yo‘q yoki boshqa 
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": "Hisobchi", "department_id": 13, "group_id": 40,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59",
@@ -221,7 +229,7 @@ yozilgan bo‘lsa, ularda **eski muddat qoladi** va xodim u yerdan o‘tolmaydi 
 ```bash
 curl -u "integratsiya@example.uz:<parol>" -H "Content-Type: application/json" \
   -d '{"valid_to":"2027-12-31 23:59:59"}' \
-  https://<server>/api/integration/employees/32610883420049/extend
+  https://<server>/api/integration/employees/12345678901234/extend
 ```
 
 Javob **200** — `employee` ro‘yxatdagi maydonlar va yangi holat `status` bilan (`GET …/{jshshir}` dagi kabi: `active`,
@@ -229,7 +237,7 @@ Javob **200** — `employee` ro‘yxatdagi maydonlar va yangi holat `status` bil
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": null, "department_id": 13, "group_id": null,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-31 23:59:59",
@@ -309,7 +317,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/departments/13
 {"ok": true,
  "department": {"id": 13, "name": "Agentlik", "employees_count": 101, "groups_count": 29},
  "count": 1, "total": 1, "page": 1, "limit": 200, "has_more": false,
- "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employees": [{"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
                 "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
                 "position": null, "department_id": 13, "group_id": null,
                 "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
@@ -355,7 +363,7 @@ curl -H "Authorization: Bearer 15|Xy8Lk..." "https://<server>/api/groups/40?stat
 {"ok": true,
  "group": {"id": 40, "name": "Boshqarma", "department_id": 13, "parent_id": null, "employees_count": 12},
  "count": 1, "total": 1, "page": 1, "limit": 200, "has_more": false,
- "employees": [{"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employees": [{"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
                 "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
                 "position": null, "department_id": 13, "group_id": 40,
                 "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 23:59:59"}]}
@@ -429,7 +437,7 @@ yo‘llarini ishlatadi va **butun tashkilotni** ko‘radi:
 - `GET /api/departments`, `GET /api/groups` — bo‘limli foydalanuvchidagidek;
 - `GET /api/devices`, `GET /api/devices/{id}` — tizimdagi **hamma** terminallar (panel’dagidek).
 
-Yozish (`POST`, `PUT`/`PATCH`, `extend`, `DELETE`) super-admin uchun **403** `SUPER_ADMIN`: super-admin uchun bo‘lim va
+Yozish (`POST`, `PUT`/`PATCH`, `extend`, `sync`, `DELETE`) super-admin uchun **403** `SUPER_ADMIN`: super-admin uchun bo‘lim va
 terminal cheklovlari ishlamaydi, xodim tizimdagi hamma terminallarga — boshqa tizimlarnikiga ham — yozilib ketardi.
 
 ## Xatolar
@@ -458,7 +466,7 @@ o‘chmagan xodim — `warning`): `user_id` va `employee_id`. Bu audit qatorlari
 
 ```bash
 curl -u "integratsiya@example.uz:<parol>" -H "Content-Type: application/json" \
-  -d '{"last_name":"Aminov","first_name":"Sabur","jshshir":"32610883420049","gender":1,"valid_from":"2026-12-01","valid_to":"2027-12-01 23:59:59","face":"<base64>"}' \
+  -d '{"last_name":"Aminov","first_name":"Sabur","jshshir":"12345678901234","gender":1,"valid_from":"2026-12-01","valid_to":"2027-12-01 23:59:59","face":"<base64>"}' \
   https://<server>/api/integration/employees
 ```
 

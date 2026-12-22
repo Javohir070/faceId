@@ -6,6 +6,7 @@ use App\Exceptions\HikvisionConnectionException;
 use App\Models\Device;
 use App\Services\Telegram\TelegramNotifier;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -79,6 +80,62 @@ class HikvisionDeviceService
      */
     public function refreshOnlineStatus(Device $device, bool $probeAlternatives = false): bool
     {
+        return $this->refresh($device, $probeAlternatives) === null;
+    }
+
+    /**
+     * Aloqani tekshirish va sababini aytish (API: qurilma qo‘shish, `connect`). Faqat o‘qiydi va faqat saqlangan port va
+     * protokol bilan **bitta** urinadi: boshqa portlar sinalsa, noto‘g‘ri parol terminaldagi hisobni tezroq bloklardi.
+     * connect() dan farqli event manzilini (HTTP Listening) yozmaydi — u boshqa tizimniki bo‘lishi mumkin.
+     *
+     * Xabar tashqi tizimga chiqadi, shuning uchun unda terminal manzili yo‘q; to‘liq matn jurnalda.
+     *
+     * @return array{status: 'success'|'failed', code: ?string, message: string}
+     */
+    public function checkConnection(Device $device): array
+    {
+        $exception = $this->refresh($device);
+
+        if ($exception === null) {
+            return ['status' => 'success', 'code' => null, 'message' => 'Terminal javob berdi'];
+        }
+
+        return ['status' => 'failed', ...$this->failure($exception)];
+    }
+
+    /**
+     * Terminal xatosining tashqi tizimga chiqadigan kodi va xabari — manzilsiz, parolsiz.
+     *
+     * Aloqa xatolari (javob o‘rtasida uzilgani ham) doim “oflayn”: RequestException kodi birinchi Digest javobidan
+     * olinadi va 401 bo‘lib, parol xatodek ko‘rinardi.
+     *
+     * @return array{code: string, message: string}
+     */
+    public function failure(\Throwable $exception): array
+    {
+        $httpStatus = $exception instanceof ConnectionException || $exception instanceof RequestException
+            ? 0
+            : (int) $exception->getCode();
+
+        return match (true) {
+            $httpStatus === 401 => [
+                'code' => 'TERMINAL_UNAUTHORIZED',
+                'message' => 'Terminal login yoki parolni qabul qilmadi.',
+            ],
+            $httpStatus >= 100 && $httpStatus < 600 => [
+                'code' => 'TERMINAL_ERROR',
+                'message' => "Terminal kutilmagan javob berdi (HTTP {$httpStatus}). Port va HTTPS ni tekshiring.",
+            ],
+            default => [
+                'code' => 'TERMINAL_OFFLINE',
+                'message' => 'Terminal javob bermadi. IP, port, HTTPS va tarmoqni tekshiring.',
+            ],
+        };
+    }
+
+    /** Holatni yangilaydi. Onlayn bo‘lsa null, aks holda sababi. */
+    private function refresh(Device $device, bool $probeAlternatives = false): ?\Throwable
+    {
         try {
             $resolved = $this->pingDevice($device, $probeAlternatives);
 
@@ -108,7 +165,7 @@ class HikvisionDeviceService
                 );
             }
 
-            return true;
+            return null;
         } catch (\Throwable $exception) {
             $wasOnline = (bool) $device->is_online;
             $failures = $this->incrementPingFailures($device);
@@ -145,7 +202,7 @@ class HikvisionDeviceService
                 'message' => $exception->getMessage(),
             ]);
 
-            return false;
+            return $exception;
         }
     }
 
@@ -167,6 +224,7 @@ class HikvisionDeviceService
                 throw new HikvisionConnectionException(
                     'Qurilma javob bermadi: HTTP '.$response->status().' ['.$device->isapiBaseUrl().']',
                     $device,
+                    code: $response->status(),
                 );
             }
         } catch (ConnectionException $exception) {

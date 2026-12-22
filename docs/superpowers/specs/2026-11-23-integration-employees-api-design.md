@@ -65,7 +65,7 @@ Xodim va yuz rasmi bazaga yoziladi (bitta tranzaksiya), keyin foydalanuvchining 
 
 ```json
 {"ok": true,
- "employee": {"id": 1501, "jshshir": "32610883420049", "fish": "Aminov Sabur Muxtarovich",
+ "employee": {"id": 1501, "jshshir": "12345678901234", "fish": "Aminov Sabur Muxtarovich",
               "last_name": "Aminov", "first_name": "Sabur", "middle_name": "Muxtarovich", "gender": 1,
               "position": null, "department_id": 13, "group_id": null,
               "valid_from": "2026-12-01 00:00:00", "valid_to": "2027-12-01 00:00:00"},

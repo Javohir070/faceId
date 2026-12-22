@@ -177,10 +177,19 @@ class EmployeeSyncService
         try {
             $synced = $this->pushToDevice($employee, $device);
         } catch (\Throwable $exception) {
+            Log::error('Hikvision: xodimni yuborib bo‘lmadi', [
+                'device_id' => $device->id,
+                'employee_id' => $employee->id,
+                'exception' => $exception::class,
+            ]);
+
             return [
                 ...$base,
                 'status' => 'failed',
-                'message' => $exception->getMessage(),
+                // Baza xatosi matnida SQL va jadval ma’lumotlari bor: panelga ham, API ga ham chiqmasin.
+                'message' => $exception instanceof \PDOException
+                    ? 'Tizim xatosi, qayta urinib ko‘ring'
+                    : $this->failureMessage($exception),
             ];
         }
 
@@ -438,7 +447,7 @@ class EmployeeSyncService
      */
     private function pushLocked(Employee $employee, Device $device): bool
     {
-        if (! $this->stillExists($employee)) {
+        if (! $this->stillExists($employee) || ! $this->deviceStillExists($device)) {
             return false;
         }
 
@@ -475,7 +484,11 @@ class EmployeeSyncService
         }
 
         if (! $this->saveLink($employee, $device, $error === null ? now() : null, $error)) {
-            $this->removals->recordFor($employee, [$device->id]);
+            if ($this->deviceStillExists($device)) {
+                $this->removals->recordFor($employee, [$device->id]);
+            } else {
+                $this->removals->takeBackIfEmptied($device, $employee);
+            }
 
             return false;
         }
@@ -493,8 +506,13 @@ class EmployeeSyncService
         return Employee::query()->withoutGlobalScopes()->whereKey($employee->id)->exists();
     }
 
+    private function deviceStillExists(Device $device): bool
+    {
+        return Device::query()->withoutGlobalScopes()->whereKey($device->id)->exists();
+    }
+
     /**
-     * @return bool false — xodim shu orada tizimdan o‘chirilgan, bog‘lanish yozilmadi
+     * @return bool false — xodim yoki qurilma shu orada tizimdan o‘chirilgan, bog‘lanish yozilmadi
      */
     private function saveLink(Employee $employee, Device $device, ?CarbonInterface $syncedAt, ?string $error): bool
     {
@@ -508,7 +526,7 @@ class EmployeeSyncService
             ]);
         } catch (QueryException $exception) {
             // Tekshiruvdan keyin o‘chirilgan: tashqi kalit xatosi.
-            if ($this->stillExists($employee)) {
+            if ($this->stillExists($employee) && $this->deviceStillExists($device)) {
                 throw $exception;
             }
 
@@ -559,7 +577,6 @@ class EmployeeSyncService
         Log::info('Hikvision: yuzsiz xodim sinxronlanmadi', [
             'device_id' => $device->id,
             'employee_id' => $employee->id,
-            'employee_no' => $employee->card,
         ]);
     }
 

@@ -68,7 +68,7 @@ class ApiDepartmentsTest extends TestCase
         $guruh = Group::factory()->create(['department_id' => $agentlik->id]);
         $birinchi = Employee::factory()->create([
             'name' => 'Aminov Sabur Muxtarovich',
-            'card' => '32610883420049',
+            'card' => '12345678901234',
             'gender' => 1,
             'position' => 'Hisobchi',
             'department_id' => $agentlik->id,
@@ -92,7 +92,7 @@ class ApiDepartmentsTest extends TestCase
         $this->assertSame([$birinchi->id, $ikkinchi->id], array_column($javob->json('employees'), 'id'));
         $this->assertSame([
             'id' => $birinchi->id,
-            'jshshir' => '32610883420049',
+            'jshshir' => '12345678901234',
             'fish' => 'Aminov Sabur Muxtarovich',
             'last_name' => 'Aminov',
             'first_name' => 'Sabur',
@@ -157,14 +157,14 @@ class ApiDepartmentsTest extends TestCase
     {
         $bolim = Department::factory()->create();
         $fond = Department::factory()->create();
-        Employee::factory()->create(['card' => '42201995510012', 'department_id' => $fond->id]);
+        Employee::factory()->create(['card' => '43210987654321', 'department_id' => $fond->id]);
         $user = $this->apiUser($bolim->id);
 
         $javob = $this->getJson(self::URL.'/'.$fond->id, $this->basic($user))
             ->assertForbidden()
             ->assertJsonPath('ok', false)
             ->assertJsonPath('error.code', 'OTHER_DEPARTMENT');
-        $this->assertStringNotContainsString('42201995510012', $javob->getContent());
+        $this->assertStringNotContainsString('43210987654321', $javob->getContent());
 
         $this->getJson(self::URL.'/999999', $this->basic($user))
             ->assertNotFound()

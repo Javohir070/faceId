@@ -136,7 +136,7 @@ class ParkingApiTest extends TestCase
 
     public function test_ruxsatsiz_foydalanuvchi_403(): void
     {
-        $this->xodim('Aminov Sabur Muxtarovich', '32610883420049');
+        $this->xodim('Aminov Sabur Muxtarovich', '12345678901234');
         $user = $this->parkingUser(ruxsat: false);
 
         $this->sorov($user)
@@ -147,7 +147,7 @@ class ParkingApiTest extends TestCase
 
     public function test_royxat_faqat_id_fish_jshshir_qaytaradi(): void
     {
-        $xodim = $this->xodim('Aminov Sabur Muxtarovich', '32610883420049');
+        $xodim = $this->xodim('Aminov Sabur Muxtarovich', '12345678901234');
 
         $javob = $this->sorov($this->parkingUser())
             ->assertOk()
@@ -156,7 +156,7 @@ class ParkingApiTest extends TestCase
             ->assertJsonPath('total', 1);
 
         $this->assertSame(
-            ['id' => $xodim->id, 'fish' => 'Aminov Sabur Muxtarovich', 'jshshir' => '32610883420049'],
+            ['id' => $xodim->id, 'fish' => 'Aminov Sabur Muxtarovich', 'jshshir' => '12345678901234'],
             $javob->json('employees.0'),
         );
     }
@@ -196,13 +196,13 @@ class ParkingApiTest extends TestCase
 
     public function test_jshshir_boyicha_qidiradi(): void
     {
-        $this->xodim('Aminov Sabur Muxtarovich', '32610883420049');
-        $this->xodim('Karimova Dilnoza', '42201995510012');
+        $this->xodim('Aminov Sabur Muxtarovich', '12345678901234');
+        $this->xodim('Karimova Dilnoza', '43210987654321');
 
-        $this->sorov($this->parkingUser(), '?search=4220199')
+        $this->sorov($this->parkingUser(), '?search=4321098')
             ->assertOk()
             ->assertJsonPath('total', 1)
-            ->assertJsonPath('employees.0.jshshir', '42201995510012');
+            ->assertJsonPath('employees.0.jshshir', '43210987654321');
     }
 
     public function test_sahifalaydi(): void

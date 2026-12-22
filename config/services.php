@@ -39,8 +39,9 @@ return [
         // Qurilmalar ERP'da avtomatik ro'yxatga olinadi: PUT /ext/att/v1/devices/{ip} (erp:sync-devices).
         'sync_devices' => (bool) env('ERP_SYNC_DEVICES', true),
 
-        // Xodimlar ERP'dan olinadi: GET /ext/att/v1/employees (erp:sync-employees), har N daqiqada.
-        'sync_employees' => (bool) env('ERP_SYNC_EMPLOYEES', true),
+        // Xodimlar ERP'dan olinadi: GET /ext/att/v1/employees (erp:sync-employees), har N daqiqada. Sukutda o'chiq:
+        // xodimlarni ERP API orqali o'zi yozadi, ikkalasi birga bo'lsa API o'chirgan xodim qayta yaratiladi.
+        'sync_employees' => (bool) env('ERP_SYNC_EMPLOYEES', false),
         'employees_interval' => (int) env('ERP_SYNC_EMPLOYEES_INTERVAL', 10),
         // Yangi xodim shu bo'lim va jadvalga yoziladi (ERP bo'limi guruh nomiga mos kelsa, guruh bo'limi olinadi).
         'department_id' => env('ERP_SYNC_DEPARTMENT_ID'),
