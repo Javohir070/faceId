@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Erp\ErpAttendancePushService;
 use Database\Factories\AccessControllerEventFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,8 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Terminaldan kelgan xom event. Kirish-chiqish `reports` ga yoziladi; bu jadval faqat dublikatni aniqlash va
- * jonli tortish uchun kerak, shuning uchun hikvision.events_retention_days dan keyin o‘chiriladi (model:prune).
+ * Terminaldan kelgan xom event. Kirish-chiqish `reports` ga yoziladi; bu jadval faqat dublikatni aniqlash, jonli
+ * tortish va ERP'ga yuborish uchun kerak, shuning uchun hikvision.events_retention_days dan keyin o‘chiriladi (model:prune).
  * `payload` va `picture` ustunlari endi to‘ldirilmaydi: ularni hech narsa o‘qimasdi.
  */
 class AccessControllerEvent extends Model
@@ -22,10 +23,11 @@ class AccessControllerEvent extends Model
     use MassPrunable;
 
     /**
-     * Kechki solishtirish kechagi va undan oldingi 3 kunni qayta o‘qiydi, birinchi tortish 3 kun ortga qaraydi:
-     * shundan qisqa muddatda qayta o‘qilgan eventlar qaytadan yozilib, keyingi kecha yana o‘chib turardi.
+     * ERP shuncha kunlik o‘tishlarni qabul qiladi (erp:push-attendance). Oldinroq o‘chirilsa, yuborilmaganlari ERP'ga
+     * yetmaydi, yuborilgan kun qayta tortilganda esa yangi id bilan ikkinchi marta ketadi. Kechki solishtirish (4 kun)
+     * va birinchi tortish (3 kun) oynasi bundan qisqa.
      */
-    public const MIN_RETENTION_DAYS = 7;
+    public const MIN_RETENTION_DAYS = ErpAttendancePushService::MAX_AGE_DAYS;
 
     protected $fillable = [
         'employee_no',
@@ -47,7 +49,7 @@ class AccessControllerEvent extends Model
 
     public static function retentionDays(): int
     {
-        return max((int) config('hikvision.events_retention_days', 30), self::MIN_RETENTION_DAYS);
+        return max((int) config('hikvision.events_retention_days', self::MIN_RETENTION_DAYS), self::MIN_RETENTION_DAYS);
     }
 
     /**

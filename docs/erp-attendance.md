@@ -88,7 +88,7 @@ Terminal boshqa tizimlar bilan umumiy, shuning uchun tizimda yo'q raqamlar yubor
 | `403`, `422` | Shu qurilma bu safar o'tkazib yuboriladi, boshqalari davom etadi |
 | `401`, `429`, `5xx`, tarmoq xatosi | Hech narsa belgilanmaydi, yo'nalish to'xtaydi |
 
-Bitta ishga tushishda ko'pi bilan 50 ta so'rov yuboriladi va 40 soniyadan keyin to'xtatiladi. Birinchi yoqilganda oxirgi 45 kundagi o'tishlar yuboriladi.
+Bitta ishga tushishda ko'pi bilan 50 ta so'rov yuboriladi va 40 soniyadan keyin to'xtatiladi. Birinchi yoqilganda oxirgi 45 kundagi o'tishlar yuboriladi. Xom eventlar shu sabab kamida 45 kun saqlanadi ([hikvision-integration.md](hikvision-integration.md), "Xom eventlar").
 
 ## Qayta urinish
 

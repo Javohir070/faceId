@@ -41,9 +41,9 @@ return [
 
     'events_pull_interval_minutes' => max((int) env('HIKVISION_EVENTS_PULL_INTERVAL', 1), 1),
 
-    // Xom eventlar (access_controller_events) shuncha kundan keyin har kecha o‘chiriladi; kamida 7
-    // (AccessControllerEvent::MIN_RETENTION_DAYS). Kirish-chiqishlar (reports) qoladi.
-    'events_retention_days' => (int) env('HIKVISION_EVENTS_RETENTION_DAYS', 30),
+    // Xom eventlar (access_controller_events) shuncha kundan keyin har kecha o‘chiriladi; kamida 45: ERP shuncha kunlik
+    // o‘tishlarni oladi (AccessControllerEvent::MIN_RETENTION_DAYS). Kirish-chiqishlar (reports) qoladi.
+    'events_retention_days' => (int) env('HIKVISION_EVENTS_RETENTION_DAYS', 45),
 
     /*
     |--------------------------------------------------------------------------

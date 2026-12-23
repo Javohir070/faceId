@@ -27,7 +27,7 @@ Schedule::command('devices:process-removals')
     ->withoutOverlapping(10)
     ->runInBackground();
 
-// Xom terminal eventlari hikvision.events_retention_days (30, kamida 7) kundan keyin 1000 tadan o‘chiriladi;
+// Xom terminal eventlari hikvision.events_retention_days (45, bundan kam emas) kundan keyin 1000 tadan o‘chiriladi;
 // kirish-chiqishlar reports da qoladi. Solishtirish (01:00) va kunlik zaxiradan (01:30) oldin.
 // Hujjat: docs/hikvision-integration.md → "Xom eventlar".
 Schedule::command('model:prune', ['--model' => [AccessControllerEvent::class]])

@@ -185,15 +185,17 @@ Kod: `app/Services/Hikvision/HikvisionAlertStreamService.php`
 
 Uchala kanal (webhook, alertStream, tortish) har bir o‘tishni avval `access_controller_events` ga yozadi, keyin
 `ReportService` undan `reports` qatorini yaratadi. Hisobotlar, Davomat, solishtirish va Telegram faqat `reports` ni
-o‘qiydi. Xom eventlar faqat bir xil event qayta yozilmasligi va jonli tortish (bugungi oxirgi event) uchun kerak,
-shuning uchun ular muddat o‘tgach o‘chiriladi:
+o‘qiydi. Xom eventlar faqat bir xil event qayta yozilmasligi, jonli tortish (bugungi oxirgi event) va o‘tishlarni ERP'ga
+yuborish ([erp-attendance.md](erp-attendance.md)) uchun kerak, shuning uchun ular muddat o‘tgach o‘chiriladi:
 
 - Har kecha **00:30** da `model:prune --model="App\Models\AccessControllerEvent"` `event_time` i
-  `HIKVISION_EVENTS_RETENTION_DAYS` (standart **30**) kundan eski eventlarni 1000 tadan o‘chiradi. `event_time` i
+  `HIKVISION_EVENTS_RETENTION_DAYS` (standart **45**) kundan eski eventlarni 1000 tadan o‘chiradi. `event_time` i
   bo‘sh qatorlar qabul qilingan vaqti (`created_at`) bo‘yicha o‘chiriladi. `reports` ga tegilmaydi. Solishtirish
   (01:00) va kunlik zaxiradan (01:30) oldin ishlaydi.
-- Muddat **7 kundan** kam bo‘lmaydi (`AccessControllerEvent::MIN_RETENTION_DAYS`): kechki solishtirish kechagi va
-  undan oldingi 3 kunni qayta o‘qiydi, birinchi tortish 3 kun ortga qaraydi. Kichik qiymat 7 ga ko‘tariladi.
+- Muddat **45 kundan** kam bo‘lmaydi (`AccessControllerEvent::MIN_RETENTION_DAYS`), kichik qiymat 45 ga ko‘tariladi.
+  ERP birinchi yoqilganda oxirgi 45 kundagi o‘tishlarni oladi: oldinroq o‘chirilsa, ular ERP'ga yetmaydi, qayta
+  tortilgan kun esa yangi `id` bilan ikkinchi marta yuboriladi. Kechki solishtirish (4 kun) va birinchi tortish
+  (3 kun) oynasi bundan qisqa.
 - Muddatdan eski kunni qayta tortish (Event tortish, Solishtirish → qayta tekshirish) dublikat yaratmaydi:
   kirish-chiqish `reports` bo‘yicha ham tekshiriladi va bor o‘tish "dublikat" deb sanaladi, "import" yoki
   "tiklandi" deb emas. Xom event qatori qayta yoziladi va keyingi kecha yana o‘chadi.
@@ -201,14 +203,15 @@ shuning uchun ular muddat o‘tgach o‘chiriladi:
   Surat umuman qabul qilinmaydi, shuning uchun yaroqsiz yoki katta surat endi eventni rad etmaydi (avval 422 edi).
   Ustunlar qoldi; eski qatorlardagi `payload` muddat o‘tishi bilan o‘zi o‘chib ketadi.
 - Ishlatilmagan `(card_no, event_time)` indeksi olib tashlandi. Qolganlari: `(device_ip, event_time)` va
-  `(employee_no, event_time)` — dublikat va jonli tortish uchun, `event_time` — tozalash uchun.
+  `(employee_no, event_time)` — dublikat va jonli tortish uchun, `event_time` — tozalash uchun,
+  `ace_erp_pending_index` — ERP'ga yuborish uchun.
 
 ### Serverga chiqarish
 
 1. `php artisan migrate --force` — `2026_12_04_100000_drop_unused_access_controller_event_indexes` bitta indeksni
    o‘chiradi (InnoDB'da `DROP INDEX` jadvalni qayta qurmaydi, katta jadvalda ham tez).
-2. Konfiguratsiya keshlangan bo‘lsa `php artisan config:cache`. Muddat boshqacha bo‘lsin desangiz, avval `.env` ga
-   `HIKVISION_EVENTS_RETENTION_DAYS=30` qo‘ying.
+2. Konfiguratsiya keshlangan bo‘lsa `php artisan config:cache`. Uzoqroq saqlansin desangiz, avval `.env` ga
+   masalan `HIKVISION_EVENTS_RETENTION_DAYS=90` qo‘ying.
 3. Scheduler cron (`* * * * * php artisan schedule:run`) ishlayotgan bo‘lsa yangi vazifa o‘zi qo‘shiladi. Tekshirish:
    `php artisan schedule:list | grep model:prune`.
 4. Birinchi kecha jadval katta bo‘lsa uzoqroq ishlaydi (1000 tadan bo‘lib, jadval qulflanmaydi). Nechta qator

@@ -6,6 +6,7 @@ use App\Models\AccessControllerEvent;
 use App\Models\Device;
 use App\Models\Employee;
 use App\Models\Report;
+use App\Services\Erp\ErpAttendancePushService;
 use App\Services\Hikvision\HikvisionEventPullService;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
@@ -37,8 +38,8 @@ class AccessControllerEventRetentionTest extends TestCase
 
     public function test_prune_deletes_events_older_than_the_retention_period_and_keeps_the_boundary(): void
     {
-        config(['hikvision.events_retention_days' => 30]);
-        $cutoff = now($this->eventTimezone())->subDays(30);
+        config(['hikvision.events_retention_days' => 60]);
+        $cutoff = now($this->eventTimezone())->subDays(60);
 
         $old = $this->event($cutoff->copy()->subSecond());
         $boundary = $this->event($cutoff->copy());
@@ -55,10 +56,10 @@ class AccessControllerEventRetentionTest extends TestCase
 
     public function test_prune_deletes_old_events_without_a_time_by_when_they_were_received(): void
     {
-        config(['hikvision.events_retention_days' => 30]);
+        config(['hikvision.events_retention_days' => 60]);
 
-        $old = $this->event(null, now()->subDays(31));
-        $recent = $this->event(null, now()->subDays(29));
+        $old = $this->event(null, now()->subDays(61));
+        $recent = $this->event(null, now()->subDays(59));
 
         $this->prune();
 
@@ -66,17 +67,19 @@ class AccessControllerEventRetentionTest extends TestCase
         $this->assertModelExists($recent);
     }
 
-    public function test_retention_never_drops_below_a_week_so_the_nightly_reconciliation_still_finds_its_days(): void
+    public function test_events_erp_still_accepts_are_kept_even_when_a_shorter_period_is_configured(): void
     {
-        config(['hikvision.events_retention_days' => 1]);
+        config(['hikvision.events_retention_days' => 30]);
+        $limit = now($this->eventTimezone())->subDays(ErpAttendancePushService::MAX_AGE_DAYS);
 
-        $sixDaysAgo = $this->event(now($this->eventTimezone())->subDays(6));
-        $eightDaysAgo = $this->event(now($this->eventTimezone())->subDays(8));
+        // ERP birinchi yoqilganda shu muddatdagi yuborilmagan o‘tishlarni oladi (erp:push-attendance).
+        $stillAccepted = $this->event($limit->copy()->addHour());
+        $tooOld = $this->event($limit->copy()->subHour());
 
         $this->prune();
 
-        $this->assertModelExists($sixDaysAgo);
-        $this->assertModelMissing($eightDaysAgo);
+        $this->assertModelExists($stillAccepted);
+        $this->assertModelMissing($tooOld);
     }
 
     public function test_prune_runs_every_night_before_the_reconciliation_and_the_backup(): void
@@ -120,7 +123,7 @@ class AccessControllerEventRetentionTest extends TestCase
     public function test_migration_drops_the_unused_card_number_index_and_keeps_the_ones_queries_use(): void
     {
         $this->assertSame(
-            ['device_ip,event_time', 'employee_no,event_time', 'event_time'],
+            ['device_ip,event_time', 'employee_no,event_time', 'erp_sent_at,device_ip,id', 'event_time'],
             $this->eventIndexColumns(),
         );
 
