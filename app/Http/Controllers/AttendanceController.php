@@ -14,7 +14,6 @@ use App\Services\Attendance\AttendancePeriod;
 use App\Services\NoteService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -45,9 +44,18 @@ class AttendanceController extends Controller
         $isNotesTab = ($filters['tab'] ?? null) === 'notes';
 
         // Jadval bir so‘rovda bir marta hisoblanadi; qisman qayta yuklashda (masalan faqat `day`) umuman hisoblanmaydi.
+        // Kataklar faqat joriy sahifa uchun; statistika keshlangan hissalardan (AttendanceGridService::page()).
+        $pageNumber = max(1, (int) $request->query('page', 1));
         $result = null;
-        $build = function () use (&$result, $filters, $period, $now): array {
-            return $result ??= $this->grid->build($this->employees($filters), $period, $now);
+        $build = function () use (&$result, $filters, $period, $now, $request, $pageNumber): array {
+            return $result ??= $this->grid->page(
+                $this->employees($filters),
+                $period,
+                $now,
+                $request->user(),
+                $pageNumber,
+                self::PER_PAGE,
+            );
         };
 
         return Inertia::render('Admin/Attendance/Index', [
@@ -63,10 +71,8 @@ class AttendanceController extends Controller
             ],
             // Arizalar tabida jadval umuman hisoblanmaydi; tab almashganda frontend to‘liq qayta yuklaydi.
             'stats' => fn () => $isNotesTab ? null : $build()['stats'],
-            'rows' => fn () => $isNotesTab ? null : $this->paginateRows($build()['rows'], $request),
-            'department_counts' => fn () => $isNotesTab
-                ? null
-                : collect($build()['rows'])->countBy(fn (array $row): int => $row['department']['id'])->all(),
+            'rows' => fn () => $isNotesTab ? null : $this->paginateRows($build(), $pageNumber, $request),
+            'department_counts' => fn () => $isNotesTab ? null : $build()['department_counts'],
             'day' => fn () => $this->dayDetail($filters, $now, $request),
             'notes' => fn () => $isNotesTab ? $this->notes($filters, $period, $request) : null,
             'departments' => fn () => Department::query()->visibleTo($request->user())->orderBy('name')->get(['id', 'name']),
@@ -88,7 +94,7 @@ class AttendanceController extends Controller
 
         return Excel::download(
             new AttendanceExport(
-                collect($this->grid->build($this->employees($filters), $period, $now)['rows']),
+                collect($this->grid->build($this->employees($filters)->get(), $period, $now)['rows']),
                 $period->columns($now),
             ),
             'davomat_'.$range['start'].'_'.$range['end'].'.xlsx',
@@ -120,12 +126,13 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Filtrga mos xodimlar: bo‘lim nomi, so‘ng ism bo‘yicha. Bo‘lim cheklovi global scope orqali.
+     * Filtrga mos xodimlar: bo‘lim nomi, so‘ng ism bo‘yicha (teng bo‘lsa id — sahifalar orasida qator sakramasin).
+     * Bo‘lim cheklovi global scope orqali.
      *
      * @param  array<string, mixed>  $filters
-     * @return Collection<int, Employee>
+     * @return Builder<Employee>
      */
-    private function employees(array $filters): Collection
+    private function employees(array $filters): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
 
@@ -140,21 +147,19 @@ class AttendanceController extends Controller
                 ->orWhere('employees.card', 'like', '%'.$search.'%')))
             ->orderBy('departments.name')
             ->orderBy('employees.name')
-            ->get();
+            ->orderBy('employees.id');
     }
 
     /**
-     * @param  list<array<string, mixed>>  $rows
+     * @param  array{rows: list<array<string, mixed>>, total: int}  $page
      */
-    private function paginateRows(array $rows, Request $request): LengthAwarePaginator
+    private function paginateRows(array $page, int $pageNumber, Request $request): LengthAwarePaginator
     {
-        $page = max(1, (int) $request->query('page', 1));
-
         return new LengthAwarePaginator(
-            array_slice($rows, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
-            count($rows),
+            $page['rows'],
+            $page['total'],
             self::PER_PAGE,
-            $page,
+            $pageNumber,
             ['path' => $request->url(), 'query' => $request->except(self::TRANSIENT_QUERY)],
         );
     }
