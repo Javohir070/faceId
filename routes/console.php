@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AccessControllerEvent;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -24,6 +25,14 @@ Schedule::command('devices:pull-events')
 Schedule::command('devices:process-removals')
     ->everyMinute()
     ->withoutOverlapping(10)
+    ->runInBackground();
+
+// Xom terminal eventlari hikvision.events_retention_days (30, kamida 7) kundan keyin 1000 tadan o‘chiriladi;
+// kirish-chiqishlar reports da qoladi. Solishtirish (01:00) va kunlik zaxiradan (01:30) oldin.
+// Hujjat: docs/hikvision-integration.md → "Xom eventlar".
+Schedule::command('model:prune', ['--model' => [AccessControllerEvent::class]])
+    ->dailyAt('00:30')
+    ->withoutOverlapping()
     ->runInBackground();
 
 // Kechagi kun to‘liq tugagach (tungi smena ham): qurilma va tizimdagi kirish-chiqishlar solishtiriladi.

@@ -117,7 +117,7 @@ class HikvisionAlertStreamServiceTest extends TestCase
             'ipAddress' => '203.0.113.5',
             'dateTime' => '2026-07-22T12:00:00+05:00',
             'AccessControllerEvent' => ['employeeNoString' => '1003', 'majorEventType' => 5, 'subEventType' => 75],
-        ], null, $device);
+        ], $device);
 
         $this->assertSame(1, Report::query()->count());
     }

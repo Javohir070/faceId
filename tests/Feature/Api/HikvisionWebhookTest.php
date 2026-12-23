@@ -238,7 +238,7 @@ class HikvisionWebhookTest extends TestCase
         ]);
     }
 
-    public function test_webhook_stores_valid_image_and_rejects_non_image(): void
+    public function test_webhook_ignores_the_picture_and_does_not_keep_the_raw_payload(): void
     {
         Storage::fake('public');
 
@@ -251,8 +251,15 @@ class HikvisionWebhookTest extends TestCase
         ])->assertOk();
 
         $event = AccessControllerEvent::query()->first();
-        $this->assertNotNull($event?->picture);
-        Storage::disk('public')->assertExists($event->picture);
+        $this->assertNotNull($event);
+        $this->assertNull($event->picture);
+        $this->assertNull($event->getRawOriginal('payload'));
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_webhook_event_is_not_lost_because_of_a_bad_picture(): void
+    {
+        Storage::fake('public');
 
         $this->post('/api/webhooks/hikvision/events', [
             'event_log' => json_encode($this->sampleEvent([
@@ -266,7 +273,10 @@ class HikvisionWebhookTest extends TestCase
         ], [
             'X-Webhook-Secret' => 'test-webhook-secret',
             'Accept' => 'application/json',
-        ])->assertStatus(422);
+        ])->assertOk();
+
+        $this->assertDatabaseHas('access_controller_events', ['employee_no' => '1002', 'picture' => null]);
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     /**

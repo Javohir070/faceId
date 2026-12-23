@@ -134,7 +134,7 @@ class HikvisionAlertStreamService
         $event['ipAddress'] = $deviceIp;
 
         try {
-            $report = $this->reportService->createFromWebhookPayload($event, null, $device);
+            $report = $this->reportService->createFromWebhookPayload($event, $device);
         } catch (\Throwable $exception) {
             // Bitta event xatosi butun streamni uzmasin.
             Log::error('Hikvision: alertStream eventni saqlashda xatolik', [
