@@ -35,6 +35,8 @@ return [
         'url' => env('ERP_ATT_URL'),
         'key' => env('ERP_ATT_KEY'),
         'timeout' => (int) env('ERP_ATT_TIMEOUT', 15),
+        // O'tishlari va terminallari ERP'ga boradigan bo'lim: kalit ERP'da bitta tashkilotniki. Bo'sh bo'lsa hech narsa ketmaydi.
+        'attendance_department_id' => env('ERP_ATT_DEPARTMENT_ID'),
 
         // Qurilmalar ERP'da avtomatik ro'yxatga olinadi: PUT /ext/att/v1/devices/{ip} (erp:sync-devices).
         'sync_devices' => (bool) env('ERP_SYNC_DEVICES', true),

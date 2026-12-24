@@ -14,7 +14,7 @@ class SyncErpDevicesCommand extends Command
     public function handle(ErpDeviceSyncService $service): int
     {
         if (! $service->isEnabled()) {
-            $this->line('ERP qurilmalari o‘chiq: ERP_ATT_ENABLED, ERP_ATT_URL, ERP_ATT_KEY va ERP_SYNC_DEVICES ni tekshiring.');
+            $this->line('ERP qurilmalari o‘chiq: ERP_ATT_ENABLED, ERP_ATT_URL, ERP_ATT_KEY, ERP_ATT_DEPARTMENT_ID va ERP_SYNC_DEVICES ni tekshiring.');
 
             return self::SUCCESS;
         }

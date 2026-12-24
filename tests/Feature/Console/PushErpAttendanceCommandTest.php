@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console;
 
 use App\Models\AccessControllerEvent;
+use App\Models\Department;
 use App\Models\Device;
 use App\Models\Employee;
 use Illuminate\Console\Scheduling\Event;
@@ -25,21 +26,26 @@ class PushErpAttendanceCommandTest extends TestCase
     /** Sintetik JSHSHIR: haqiqiy shaxsga tegishli emas. */
     private const PINFL = '10000000000001';
 
+    private Department $department;
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->department = Department::factory()->create(['name' => 'Axborot markazi']);
 
         config([
             'services.erp_att.enabled' => true,
             'services.erp_att.url' => self::URL.'/',
             'services.erp_att.key' => self::KEY,
             'services.erp_att.timeout' => 5,
+            'services.erp_att.attendance_department_id' => $this->department->id,
             'hikvision.event_timezone' => 'Asia/Tashkent',
         ]);
 
         Carbon::setTestNow(Carbon::parse('2026-12-21 10:00:00', 'Asia/Tashkent'));
         Http::preventStrayRequests();
-        Employee::factory()->create(['card' => self::PINFL]);
+        Employee::factory()->create(['card' => self::PINFL, 'department_id' => $this->department->id]);
     }
 
     protected function tearDown(): void
@@ -60,7 +66,7 @@ class PushErpAttendanceCommandTest extends TestCase
         $old = $this->event(['device_ip' => '10.0.0.1', 'event_time' => '2026-11-01 09:00:00']);
         // Terminal boshqa tizim bilan umumiy: tizimda yo'q raqam va PINFL bo'lmagan qisqa raqam yuborilmaydi.
         $stranger = $this->event(['device_ip' => '10.0.0.1', 'employee_no' => '10000000000999']);
-        Employee::factory()->create(['card' => '4501']);
+        Employee::factory()->create(['card' => '4501', 'department_id' => $this->department->id]);
         $short = $this->event(['device_ip' => '10.0.0.1', 'employee_no' => '4501']);
         $this->fakeErp();
 
@@ -89,6 +95,41 @@ class PushErpAttendanceCommandTest extends TestCase
         foreach ([$door, $alarm, $unknown, $empty, $old, $stranger, $short] as $skipped) {
             $this->assertNull($skipped->refresh()->erp_sent_at);
         }
+    }
+
+    /** ERP kaliti bitta tashkilotniki: umumiy eshikdan o'tgan boshqa bo'lim xodimi unga yuborilmaydi. */
+    public function test_sends_only_the_chosen_departments_passes(): void
+    {
+        $other = Employee::factory()->create([
+            'card' => '10000000000002',
+            'department_id' => Department::factory()->create()->id,
+        ]);
+        $own = $this->event(['device_ip' => '10.0.0.1']);
+        $foreign = $this->event(['device_ip' => '10.0.0.1', 'employee_no' => $other->card]);
+        $this->fakeErp();
+
+        $this->artisan('erp:push-attendance')->assertSuccessful();
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->body(), $other->card));
+        $this->assertSame('accepted', $own->refresh()->erp_status);
+        $this->assertNull($foreign->refresh()->erp_sent_at);
+        $this->assertNull($foreign->erp_status);
+
+        // Belgi qo'yilmagani uchun o'sha bo'lim keyin tanlansa, o'tishi yo'qolmaydi.
+        config(['services.erp_att.attendance_department_id' => $other->department_id]);
+        $this->artisan('erp:push-attendance')->assertSuccessful();
+        $this->assertSame('accepted', $foreign->refresh()->erp_status);
+    }
+
+    public function test_reports_an_unknown_department_and_an_empty_queue(): void
+    {
+        $this->artisan('erp:push-attendance')->expectsOutputToContain('Axborot markazi')->assertSuccessful();
+
+        config(['services.erp_att.attendance_department_id' => 999999]);
+        $this->artisan('erp:push-attendance')->expectsOutputToContain('999999')->assertFailed();
+
+        Http::assertNothingSent();
     }
 
     public function test_direction_follows_device_type_and_is_omitted_for_both(): void
@@ -264,6 +305,8 @@ class PushErpAttendanceCommandTest extends TestCase
             ['services.erp_att.enabled' => false],
             ['services.erp_att.enabled' => true, 'services.erp_att.key' => ''],
             ['services.erp_att.key' => self::KEY, 'services.erp_att.url' => null],
+            // Kalit bitta tashkilotniki: bo'lim belgilanmasa hamma bo'lim o'tishlari unga ketib qolardi.
+            ['services.erp_att.url' => self::URL, 'services.erp_att.attendance_department_id' => null],
         ] as $config) {
             config($config);
 

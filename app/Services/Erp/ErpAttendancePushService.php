@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -17,7 +16,9 @@ use Illuminate\Support\Facades\Log;
  *
  * POST {url}/ext/att/v1/events, Authorization: Bearer {kalit}. Bitta so'rovda bitta qurilma (device_ip)
  * va ko'pi bilan 500 ta hodisa. personCode — xodimning PINFL'i (employees.card, 14 belgi): ERP shlyuz kaliti
- * bilan kelganda xodimni o'zi bog'laydi. Tizimda yo'q raqamlar (terminal boshqa tizim bilan umumiy) yuborilmaydi. 207 javobidagi har hodisa natijasi erp_sent_at / erp_status ga yoziladi:
+ * bilan kelganda xodimni o'zi bog'laydi. Faqat ERP_ATT_DEPARTMENT_ID bo'limi xodimlarining o'tishi yuboriladi:
+ * boshqa bo'limniki va tizimda yo'q raqamlar (terminal umumiy) belgilanmay qoladi. 207 javobidagi har hodisa
+ * natijasi erp_sent_at / erp_status ga yoziladi:
  * accepted, duplicate va rejected qayta yuborilmaydi. 401/403/422 da hech narsa belgilanmaydi (sozlamani
  * tuzatish kerak), 429, 5xx va tarmoq xatosida keyingi ishga tushishda qayta uriniladi. 401, 429, 5xx va
  * tarmoq xatosidan keyin yuborish ErpBackoff bo'yicha bir muddat to'xtaydi.
@@ -53,7 +54,28 @@ class ErpAttendancePushService
 
     public function isEnabled(): bool
     {
-        return $this->client->isConfigured();
+        return $this->client->isConfigured() && $this->client->attendanceDepartmentId() !== null;
+    }
+
+    /**
+     * Bo'lim xodimlarining yuz bilan o'tishlari, ERP qabul qiladigan muddat ichida. personCode — PINFL, shuning uchun
+     * faqat 14 belgili raqamlar. ErpDeviceSyncService ham shundan foydalanadi: qaysi terminal shu bo'limga tegishli.
+     *
+     * @return Builder<AccessControllerEvent>
+     */
+    public function passes(): Builder
+    {
+        return AccessControllerEvent::query()
+            ->where('major_event_type', self::MAJOR_EVENT_TYPE)
+            ->where('sub_event_type', self::SUB_EVENT_TYPE)
+            ->whereRaw('LENGTH(employee_no) = 14')
+            // Global scope'siz: fon buyrug'i hamma bo'limni ko'radi, bo'lim shu yerda cheklanadi.
+            ->whereIn('employee_no', fn ($query) => $query->select('card')
+                ->from('employees')
+                ->where('department_id', $this->client->attendanceDepartmentId()))
+            ->whereNotNull('device_ip')
+            ->where('device_ip', '!=', '')
+            ->where('event_time', '>=', $this->cutoff());
     }
 
     /**
@@ -75,12 +97,11 @@ class ErpAttendancePushService
         }
 
         $startedAt = microtime(true);
-        $cutoff = $this->cutoff();
         $directions = $this->directionsByIp();
         $skippedIps = [];
 
         while (true) {
-            $ips = $this->pendingQuery($cutoff)
+            $ips = $this->pendingQuery()
                 ->whereNotIn('device_ip', $skippedIps)
                 ->distinct()
                 ->orderBy('device_ip')
@@ -96,7 +117,7 @@ class ErpAttendancePushService
                     return $result;
                 }
 
-                $events = $this->pendingQuery($cutoff)
+                $events = $this->pendingQuery()
                     ->where('device_ip', $ip)
                     ->orderBy('id')
                     ->limit(self::BATCH_SIZE)
@@ -270,21 +291,9 @@ class ErpAttendancePushService
         return $counts;
     }
 
-    private function pendingQuery(string $cutoff): Builder
+    private function pendingQuery(): Builder
     {
-        return AccessControllerEvent::query()
-            ->whereNull('erp_sent_at')
-            ->where('major_event_type', self::MAJOR_EVENT_TYPE)
-            ->where('sub_event_type', self::SUB_EVENT_TYPE)
-            ->whereNotNull('employee_no')
-            // personCode — PINFL: 14 belgili va tizimdagi xodimga tegishli raqamlar (global scope'siz).
-            ->whereRaw('LENGTH(employee_no) = 14')
-            ->whereExists(fn ($query) => $query->select(DB::raw(1))
-                ->from('employees')
-                ->whereColumn('employees.card', 'access_controller_events.employee_no'))
-            ->whereNotNull('device_ip')
-            ->where('device_ip', '!=', '')
-            ->where('event_time', '>=', $cutoff);
+        return $this->passes()->whereNull('erp_sent_at');
     }
 
     /**

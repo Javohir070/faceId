@@ -10,12 +10,21 @@ yuz bilan o'tishlar    → POST {ERP_ATT_URL}/ext/att/v1/events        (erp:push
 
 Kalit (`ERP_ATT_KEY`) faqat `Authorization: Bearer` sarlavhasiga yoziladi. U ham, PINFL ham logga yozilmaydi. Loglarda faqat HTTP status, ERP xato kodi, IP va son ko'rinadi. Hikvision loglarida JSHSHIR niqoblanadi, faqat oxirgi 4 belgisi qoladi.
 
+## Qaysi tashkilot (`ERP_ATT_DEPARTMENT_ID`)
+
+Shlyuz kaliti ERP'da bitta tashkilotniki, terminallar esa bir nechta tashkilotga umumiy. Shuning uchun o'tishlar va terminallar faqat **bitta bo'limdan** yuboriladi. Uning id'si `ERP_ATT_DEPARTMENT_ID` da turadi va kalit egasi bo'lgan tashkilotga mos bo'lishi kerak.
+
+- Sozlama bo'sh bo'lsa, o'tishlar ham, terminallar ham yuborilmaydi. ERP begona xodimning o'tishini "bog'lanmagan" deb qabul qiladi va u o'z tashkilotiga qayta ketmaydi.
+- Boshqa bo'limlarning o'tishlari belgilanmay qoladi. Bo'lim keyin ulansa, oxirgi 45 kundagisi ketadi.
+- Bir nechta tashkilotni birga ulash hali yo'q: [dizayn](superpowers/specs/2026-12-24-erp-tashkilotlar-davomati-design.md).
+
 ## Qurilmalar (`erp:sync-devices`)
 
 `externalDeviceId` sifatida terminal IP'si (`devices.ip_address`) ishlatiladi. Hodisalarda ham `deviceExternalId` sifatida shu IP ketadi.
 
 - Qurilma yaratilganda, nomi, IP'si, turi yoki toifasi o'zgarganda yoki qurilma o'chirilganda `erp_device_syncs` jadvaliga belgi qo'yiladi (`Device` modeli hodisalari). Buyruq belgilangan qurilmalarni har daqiqa yuboradi. Ping yoki holat o'zgarishi qayta yuborishga sabab bo'lmaydi.
-- Birinchi ishga tushishda jadvalda hali yo'q barcha qurilmalar bir marta yuboriladi.
+- Faqat `ERP_ATT_DEPARTMENT_ID` bo'limi xodimi oxirgi 45 kunda o'tgan terminal yuboriladi. Yangi terminal ERP'da birinchi o'tishdan keyin paydo bo'ladi, boshqa tashkilotlarniki ko'rinmaydi.
+- Birinchi ishga tushishda shunday terminallarning hammasi bir marta yuboriladi.
 - Bitta IP ortida bir nechta terminal bo'lsa (NAT), ERP'da ular bitta qurilma bo'ladi. Nomlar ` / ` bilan qo'shiladi.
 
 | ERP maydoni | Qiymat |
@@ -103,6 +112,7 @@ ERP javob bermasa yoki `401`, `429`, `5xx` qaytarsa, faqat shu yo'nalish (`event
    ERP_ATT_ENABLED=true
    ERP_ATT_URL=https://erp.example.uz   # oxirida /ext/att/v1/... YO'Q
    ERP_ATT_KEY=erpk_...                  # shlyuz kaliti
+   ERP_ATT_DEPARTMENT_ID=2               # shu kalit egasi bo'lgan tashkilotning bo'limi (faceId id'si)
    ERP_ATT_TIMEOUT=15
    ERP_SYNC_DEVICES=true
    ERP_SYNC_EMPLOYEES=false              # xodimlarni ERP API orqali yozadi (yuqoridagi izoh)

@@ -17,6 +17,9 @@ use Throwable;
  * (Device modeli hodisalari); erp:sync-devices har daqiqa belgilanganlarni yuboradi. Birinchi ishga tushishda
  * hali yuborilmagan barcha qurilmalar qo'shiladi. IP'da qurilma qolmasa (o'chirilgan yoki IP o'zgargan),
  * ERP'da u DISABLED bo'ladi. Bir IP ortida bir nechta terminal bo'lsa (NAT), ular ERP'da bitta qurilma.
+ *
+ * Faqat ERP_ATT_DEPARTMENT_ID bo'limi xodimlari o'tgan terminallar yuboriladi: kalit bitta tashkilotniki, boshqa
+ * tashkilotlarning terminallari unga ko'rinmasin. Qolganlari belgilangancha, birinchi o'tishgacha kutadi.
  */
 class ErpDeviceSyncService
 {
@@ -36,11 +39,12 @@ class ErpDeviceSyncService
     public function __construct(
         private readonly ErpClient $client,
         private readonly ErpBackoff $backoff,
+        private readonly ErpAttendancePushService $attendance,
     ) {}
 
     public function isEnabled(): bool
     {
-        return $this->client->isConfigured() && (bool) config('services.erp_att.sync_devices', true);
+        return $this->attendance->isEnabled() && (bool) config('services.erp_att.sync_devices', true);
     }
 
     public function deviceCreated(Device $device): void
@@ -89,6 +93,7 @@ class ErpDeviceSyncService
 
         $rows = ErpDeviceSync::query()
             ->whereNull('synced_at')
+            ->whereIn('external_id', $this->attendance->passes()->distinct()->pluck('device_ip'))
             ->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now()))
             ->orderBy('id')
             ->limit(self::MAX_PER_RUN)

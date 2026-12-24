@@ -56,6 +56,7 @@ class ErpApiCoexistenceTest extends TestCase
             'services.erp_att.key' => 'erpk_test',
             'services.erp_att.sync_devices' => true,
             'services.erp_att.sync_employees' => true,
+            'services.erp_att.attendance_department_id' => $this->bolim->id,
             'services.erp_att.department_id' => $this->bolim->id,
             'services.erp_att.schedule_id' => $jadval->id,
         ]);
@@ -79,7 +80,7 @@ class ErpApiCoexistenceTest extends TestCase
         });
     }
 
-    /** ERP API orqali qo'shgan qurilma ERP'ga qaytib ro'yxatga olinadi; o'chirilsa DISABLED bo'ladi. */
+    /** ERP API orqali qo'shgan qurilma xodim birinchi o'tgach ERP'da ro'yxatga olinadi; o'chirilsa DISABLED bo'ladi. */
     public function test_api_dagi_qurilma_erp_ga_ozi_yetkaziladi(): void
     {
         $id = $this->sorov('POST', '/api/devices', [
@@ -90,6 +91,11 @@ class ErpApiCoexistenceTest extends TestCase
             'password' => 'terminal-paroli',
             'type' => 'entry',
         ])->assertCreated()->json('device.id');
+        $this->artisan('erp:sync-devices')->assertSuccessful();
+        $this->assertSame([], $this->erpQurilmalari);
+
+        Employee::factory()->create(['card' => self::JSHSHIR, 'department_id' => $this->bolim->id]);
+        $this->otish();
         $this->artisan('erp:sync-devices')->assertSuccessful();
         $this->assertSame(['192.168.10.21' => 'ACTIVE'], $this->erpQurilmalari);
 
@@ -193,6 +199,16 @@ class ErpApiCoexistenceTest extends TestCase
         config(['services.erp_att.sync_employees' => false]);
         $this->xodimQosh()->assertCreated();
         Device::factory()->create(['ip_address' => '192.168.10.21', 'type' => Device::TYPE_ENTRY]);
+        $this->otish();
+
+        $this->artisan('erp:push-attendance --force')->assertSuccessful();
+
+        Http::assertSent(fn (Request $sorov): bool => str_ends_with($sorov->url(), '/ext/att/v1/events')
+            && str_contains($sorov->body(), self::JSHSHIR));
+    }
+
+    private function otish(): void
+    {
         AccessControllerEvent::query()->create([
             'device_ip' => '192.168.10.21',
             'employee_no' => self::JSHSHIR,
@@ -200,11 +216,6 @@ class ErpApiCoexistenceTest extends TestCase
             'major_event_type' => 5,
             'sub_event_type' => 75,
         ]);
-
-        $this->artisan('erp:push-attendance --force')->assertSuccessful();
-
-        Http::assertSent(fn (Request $sorov): bool => str_ends_with($sorov->url(), '/ext/att/v1/events')
-            && str_contains($sorov->body(), self::JSHSHIR));
     }
 
     private function xodimQosh(): TestResponse

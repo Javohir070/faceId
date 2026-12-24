@@ -24,6 +24,17 @@ class ErpClient
     }
 
     /**
+     * Davomati ERP'ga boradigan bo'lim (ERP_ATT_DEPARTMENT_ID). Shlyuz kaliti ERP'da bitta tashkilotniki, terminallar
+     * esa umumiy: bo'lim belgilanmasa, boshqa tashkilotlar xodimlarining o'tishi ham shu tashkilotga ketib qolardi.
+     */
+    public function attendanceDepartmentId(): ?int
+    {
+        $id = (int) config('services.erp_att.attendance_department_id');
+
+        return $id > 0 ? $id : null;
+    }
+
+    /**
      * @param  array<string, mixed>  $query
      *
      * @throws ConnectionException

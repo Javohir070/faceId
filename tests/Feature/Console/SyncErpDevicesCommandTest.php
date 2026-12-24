@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Console;
 
+use App\Models\AccessControllerEvent;
 use App\Models\Category;
+use App\Models\Department;
 use App\Models\Device;
+use App\Models\Employee;
 use App\Models\ErpDeviceSync;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -22,11 +25,18 @@ class SyncErpDevicesCommandTest extends TestCase
 
     private const KEY = 'erpk_secret-gateway-key-123';
 
+    /** Sintetik JSHSHIR: haqiqiy shaxsga tegishli emas. */
+    private const PINFL = '10000000000001';
+
     protected function setUp(): void
     {
         parent::setUp();
 
+        $department = Department::factory()->create();
+        Employee::factory()->create(['card' => self::PINFL, 'department_id' => $department->id]);
+
         config([
+            'services.erp_att.attendance_department_id' => $department->id,
             'services.erp_att.enabled' => true,
             'services.erp_att.url' => self::URL,
             'services.erp_att.key' => self::KEY,
@@ -35,6 +45,10 @@ class SyncErpDevicesCommandTest extends TestCase
 
         Carbon::setTestNow(Carbon::parse('2026-12-21 10:00:00'));
         Http::preventStrayRequests();
+
+        foreach (['10.0.0.1', '10.0.0.2', '10.0.0.9'] as $ip) {
+            $this->passThrough($ip, self::PINFL);
+        }
     }
 
     protected function tearDown(): void
@@ -73,6 +87,30 @@ class SyncErpDevicesCommandTest extends TestCase
         // Yuborilgan qurilma keyingi safar qayta yuborilmaydi.
         $this->artisan('erp:sync-devices')->assertSuccessful();
         Http::assertSentCount(1);
+    }
+
+    /** ERP kaliti bitta tashkilotniki: boshqa tashkilotlarning terminallari unga ko'rinmaydi. */
+    public function test_registers_only_terminals_used_by_the_chosen_department(): void
+    {
+        $other = Employee::factory()->create([
+            'card' => '10000000000002',
+            'department_id' => Department::factory()->create()->id,
+        ]);
+        Device::factory()->create(['ip_address' => '10.0.0.1', 'name' => 'Umumiy eshik']);
+        Device::factory()->create(['ip_address' => '10.0.0.50', 'name' => 'Boshqa tashkilot eshigi']);
+        $this->passThrough('10.0.0.1', $other->card);
+        $this->passThrough('10.0.0.50', $other->card);
+        $this->fakeErp();
+
+        $this->artisan('erp:sync-devices')->assertSuccessful();
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request): bool => $request->data()['name'] === 'Umumiy eshik');
+
+        // Bo'lim xodimi birinchi marta o'tgach, terminal o'zi ro'yxatga olinadi.
+        $this->passThrough('10.0.0.50', self::PINFL);
+        $this->artisan('erp:sync-devices')->assertSuccessful();
+        Http::assertSentCount(2);
     }
 
     public function test_first_run_registers_every_existing_device_once(): void
@@ -194,7 +232,7 @@ class SyncErpDevicesCommandTest extends TestCase
     {
         Device::factory()->create(['ip_address' => '10.0.0.1']);
 
-        foreach ([['services.erp_att.enabled' => false], ['services.erp_att.enabled' => true, 'services.erp_att.sync_devices' => false]] as $config) {
+        foreach ([['services.erp_att.enabled' => false], ['services.erp_att.enabled' => true, 'services.erp_att.sync_devices' => false], ['services.erp_att.sync_devices' => true, 'services.erp_att.attendance_department_id' => null]] as $config) {
             config($config);
 
             $this->artisan('erp:sync-devices')->expectsOutputToContain('o‘chiq')->assertSuccessful();
@@ -222,6 +260,17 @@ class SyncErpDevicesCommandTest extends TestCase
             config(['services.erp_att.enabled' => false, $toggle => true]);
             $this->assertFalse($event->filtersPass($this->app));
         }
+    }
+
+    private function passThrough(string $ip, string $card): void
+    {
+        AccessControllerEvent::factory()->create([
+            'device_ip' => $ip,
+            'employee_no' => $card,
+            'event_time' => '2026-12-21 08:55:00',
+            'major_event_type' => 5,
+            'sub_event_type' => 75,
+        ]);
     }
 
     private function fakeErp(): void

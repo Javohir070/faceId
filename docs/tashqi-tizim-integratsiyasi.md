@@ -766,8 +766,9 @@ borishda davom etadi.
 
 ### 11.2. Terminallar ro‘yxati ERP ga
 
-Terminal qo‘shilsa, nomi, IP si, turi yoki toifasi o‘zgarsa yoki o‘chirilsa (API dan ham, paneldan ham), bir daqiqa ichida
-ERP ga yuboriladi. Kaliti — terminal **IP si**:
+Terminal nomi, IP si, turi yoki toifasi o‘zgarsa yoki u o‘chirilsa (API dan ham, paneldan ham), bir daqiqa ichida ERP ga
+yuboriladi. Yangi terminal ERP da tashkilotning xodimi undan **birinchi o‘tgach** paydo bo‘ladi: kalit bitta tashkilotniki,
+boshqa tashkilotlarning terminallari unga yuborilmaydi. Kaliti — terminal **IP si**:
 
 ```
 PUT {ERP_ATT_URL}/ext/att/v1/devices/192.168.10.21
@@ -826,8 +827,8 @@ ERP dan **207** (yoki **200**) va har bir o‘tish uchun natija kutiladi, `index
 - `accepted`, `duplicate`, `rejected` — uchalasida ham o‘tish qayta yuborilmaydi. `rejected` ga `code` qo‘shilsa, u jurnalga
   yoziladi. Javobda yo‘q o‘tish keyingi safar yana yuboriladi, shuning uchun **har biriga** natija qaytaring.
 - Bitta so‘rovda bitta terminalning ko‘pi bilan 500 ta o‘tishi bo‘ladi.
-- Faqat Biocontrol’da bor xodimlarniki yuboriladi, API orqali qo‘shilgani ham, paneldan qo‘shilgani ham, **hamma
-  bo‘limlardan**. Terminaldagi begona odamlarniki yuborilmaydi.
+- Faqat **bitta bo‘lim** (`ERP_ATT_DEPARTMENT_ID`) xodimlariniki yuboriladi, API orqali qo‘shilgani ham, paneldan
+  qo‘shilgani ham. Boshqa bo‘limlarniki va terminaldagi begona odamlarniki yuborilmaydi.
 - Birinchi yoqilganda oxirgi 45 kundagi o‘tishlar ham boradi. Undan eskisi yuborilmaydi.
 
 **ERP xato qaytarsa:**
@@ -846,12 +847,14 @@ ERP dan **207** (yoki **200**) va har bir o‘tish uchun natija kutiladi, `index
    ERP_ATT_ENABLED=true
    ERP_ATT_URL=https://erp.example.uz
    ERP_ATT_KEY=erpk_...
+   ERP_ATT_DEPARTMENT_ID=2
    ERP_ATT_TIMEOUT=15
    ERP_SYNC_DEVICES=true
    ERP_SYNC_EMPLOYEES=false
    ```
 
-   `ERP_ATT_URL` oxirida `/ext/att/v1` yozilmaydi. ERP tomoni tayyor bo‘lmaguncha `ERP_ATT_ENABLED=false` tursin.
+   `ERP_ATT_DEPARTMENT_ID` — shu kalit egasi bo‘lgan tashkilotning Biocontrol’dagi bo‘lim id si. Bo‘sh bo‘lsa hech narsa
+   yuborilmaydi. `ERP_ATT_URL` oxirida `/ext/att/v1` yozilmaydi. ERP tomoni tayyor bo‘lmaguncha `ERP_ATT_ENABLED=false` tursin.
 
    Serverda Biocontrol’ning ikkita o‘rnatmasi bo‘lib, ular **bitta terminaldan** foydalansa, `ERP_ATT_ENABLED=true` faqat
    **bittasida** bo‘lsin. Aks holda bir o‘tish ERP ga ikki marta, har xil `externalEventId` bilan boradi.
